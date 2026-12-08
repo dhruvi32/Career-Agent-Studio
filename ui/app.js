@@ -462,6 +462,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     setOnboardingStep(3);
+    syncOnboardingChips();
   });
 
   document.getElementById("btnFinishOnboarding").addEventListener("click", async () => {
@@ -557,23 +558,48 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Suggestion chips for onboarding Step 3 (Roles, Locations, Companies)
-  document.querySelectorAll("[data-chip-target] .ob-chip").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      const targetId = chip.closest("[data-chip-target]").dataset.chipTarget;
-      const input = document.getElementById(targetId);
-      const val = chip.dataset.val;
-      if (!input || !val) return;
-      const items = splitCsv(input.value);
-      const existsIdx = items.findIndex((item) => item.toLowerCase() === val.toLowerCase());
-      if (existsIdx >= 0) {
-        items.splice(existsIdx, 1);
-      } else {
-        items.push(val);
-      }
-      input.value = items.join(", ");
+  // Multi-select suggestion chips for onboarding Step 3 (Roles, Locations, Companies)
+  const parseChipCsv = (val) => String(val || "").split(",").map((x) => x.trim()).filter(Boolean);
+
+  function syncOnboardingChips() {
+    document.querySelectorAll("[data-chip-target]").forEach((group) => {
+      const input = document.getElementById(group.dataset.chipTarget);
+      if (!input) return;
+      const selected = new Set(parseChipCsv(input.value).map((s) => s.toLowerCase()));
+      group.querySelectorAll(".ob-chip").forEach((chip) => {
+        const val = chip.dataset.val || "";
+        const isActive = selected.has(val.toLowerCase());
+        chip.classList.toggle("bg-indigo-600", isActive);
+        chip.classList.toggle("text-white", isActive);
+        chip.classList.toggle("border-indigo-600", isActive);
+        const label = chip.textContent.replace(/^[+✓]\s*/, "");
+        chip.textContent = `${isActive ? "✓" : "+"} ${label}`;
+      });
+    });
+  }
+
+  document.querySelectorAll("[data-chip-target]").forEach((group) => {
+    const input = document.getElementById(group.dataset.chipTarget);
+    if (input) {
+      input.addEventListener("input", syncOnboardingChips);
+    }
+    group.querySelectorAll(".ob-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const val = chip.dataset.val;
+        if (!input || !val) return;
+        const items = parseChipCsv(input.value);
+        const existsIdx = items.findIndex((item) => item.toLowerCase() === val.toLowerCase());
+        if (existsIdx >= 0) {
+          items.splice(existsIdx, 1);
+        } else {
+          items.push(val);
+        }
+        input.value = items.join(", ");
+        syncOnboardingChips();
+      });
     });
   });
+  syncOnboardingChips();
 
   if (btnCloseOnboarding) {
     btnCloseOnboarding.addEventListener("click", () => modalOnboarding.classList.add("hidden"));

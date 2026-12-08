@@ -86,7 +86,11 @@ SECTION_HEADERS = {
     "summary": {"summary", "professional summary", "profile", "about", "about me", "objective", "career objective"},
     "skills": {"skills", "technical skills", "core competencies", "competencies", "technologies", "tech stack", "tools & technologies", "areas of expertise"},
     "experience": {"experience", "work experience", "professional experience", "employment history", "work history", "career history"},
-    "education": {"education", "academic background", "academics", "qualifications"},
+    "education": {
+        "education", "academic background", "academics", "qualifications",
+        "academic qualifications", "educational qualifications", "educational background",
+        "education & certifications", "academic profile",
+    },
     "certifications": {"certifications", "licenses & certifications", "certificates", "credentials", "licenses"},
     "projects": {"projects", "key projects", "personal projects", "academic projects"},
     "awards": {"awards", "honors", "achievements", "recognition", "awards & achievements"},
@@ -501,17 +505,26 @@ def _extract_pdf_pure_python(raw_bytes: bytes) -> Tuple[str, List[str]]:
 
 
 def _extract_pdf_uris(raw_bytes: bytes) -> List[str]:
-    """Extracts embedded hyperlink URIs (LinkedIn, GitHub, mailto) from PDF /URI annotations."""
+    """Extracts embedded hyperlink URIs (LinkedIn, GitHub, mailto) from raw and compressed PDF streams."""
+    blobs = [raw_bytes]
+    for match in re.finditer(rb"stream[\r\n]+(.*?)[\r\n]+endstream", raw_bytes, re.DOTALL):
+        try:
+            blobs.append(zlib.decompress(match.group(1)))
+        except Exception:
+            pass
+
     uris: List[str] = []
     seen = set()
-    for match in re.finditer(rb"/URI\s*\(([^)]{4,300})\)", raw_bytes):
-        uri = match.group(1).decode("latin-1", errors="ignore").strip()
-        uri = uri.replace(r"\(", "(").replace(r"\)", ")").replace(r"\\", "\\")
-        low = uri.lower()
-        if any(k in low for k in ("linkedin.com/in/", "github.com/", "mailto:")):
-            if uri not in seen:
-                seen.add(uri)
-                uris.append(uri.replace("mailto:", "") if low.startswith("mailto:") else uri)
+    for blob in blobs:
+        for match in re.finditer(rb"/URI\s*\(([^)]{4,300})\)", blob):
+            uri = match.group(1).decode("latin-1", errors="ignore").strip()
+            uri = uri.replace(r"\(", "(").replace(r"\)", ")").replace(r"\\", "\\")
+            low = uri.lower()
+            if any(k in low for k in ("linkedin.com/in/", "github.com/", "mailto:")):
+                cleaned = uri.replace("mailto:", "") if low.startswith("mailto:") else uri
+                if cleaned not in seen:
+                    seen.add(cleaned)
+                    uris.append(cleaned)
     return uris
 
 
@@ -770,10 +783,13 @@ def _extract_education(edu_lines: List[str], full_text: str) -> List[Dict[str, s
     source_lines = edu_lines if edu_lines else []
 
     if not source_lines:
-        # Fallback: scan full text for degree lines
-        for line in full_text.splitlines():
-            if re.search(r"\b(B\.?S\.?|B\.?E\.?|B\.?Tech|M\.?S\.?|M\.?Tech|MBA|Ph\.?D|Bachelor|Master|University|Institute of Technology)\b", line, re.IGNORECASE):
-                source_lines.append(line.strip())
+        # Fallback: scan full text for degree lines and include the adjacent line (often institution)
+        all_lines = [ln.strip() for ln in full_text.splitlines() if ln.strip()]
+        for idx, line in enumerate(all_lines):
+            if re.search(r"\b(B\.?S\.?|B\.?E\.?|B\.?Tech|M\.?S\.?|M\.?Tech|MBA|Ph\.?D|Bachelor|Master|University|College|Institute)\b", line, re.IGNORECASE):
+                source_lines.append(line)
+                if idx + 1 < len(all_lines):
+                    source_lines.append(all_lines[idx + 1])
 
     degree_pat = re.compile(
         r"\b(B\.?\s?E\.?|B\.?\s?Tech|B\.?\s?S\.?|B\.?\s?A\.?|M\.?\s?S\.?|M\.?\s?Tech|M\.?\s?B\.?\s?A\.?|MBA|Ph\.?\s?D\.?|Bachelor(?:'s)?|Master(?:'s)?|Associate|Diploma)\b",
@@ -794,12 +810,15 @@ def _extract_education(edu_lines: List[str], full_text: str) -> List[Dict[str, s
             i += 1
             continue
 
-        # Combine current line with next line if degree and institution are split across lines
+        # Combine current line with next line if degree and institution are split across lines (either order)
         combined = line
         consumed_next = False
         if i + 1 < len(source_lines):
             nxt = re.sub(r"^[•\-*\s]+", "", source_lines[i + 1]).strip()
-            if degree_pat.search(line) and not inst_pat.search(line) and not degree_pat.search(nxt) and (inst_pat.search(nxt) or period_pat.search(nxt) or "|" in nxt):
+            if degree_pat.search(line) and not inst_pat.search(line) and not degree_pat.search(nxt) and (inst_pat.search(nxt) or period_pat.search(nxt) or "|" in nxt or (len(nxt) <= 75 and not nxt.endswith("."))):
+                combined = f"{line} | {nxt}"
+                consumed_next = True
+            elif inst_pat.search(line) and not degree_pat.search(line) and degree_pat.search(nxt):
                 combined = f"{line} | {nxt}"
                 consumed_next = True
 
@@ -889,8 +908,10 @@ def _extract_experience(exp_lines: List[str]) -> List[Dict[str, Any]]:
         return text_line.strip(), ""
 
     for line in exp_lines:
-        is_bullet = line.startswith(("•", "-", "*", "–", "▪", "◦", "●"))
-        clean = re.sub(r"^[•\-*–▪◦●\s]+", "", line).strip()
+        is_bullet = line.startswith(("•", "-", "*", "–", "▪", "◦", "●")) or bool(re.match(r"^\?\s+", line))
+        clean = re.sub(r"^(?:[•\-*–▪◦●]+|\?\s+)", "", line).strip()
+        if is_bullet:
+            clean = re.sub(r"\s+", " ", clean)
         if not clean:
             continue
 
@@ -920,8 +941,15 @@ def _extract_experience(exp_lines: List[str]) -> List[Dict[str, Any]]:
                     role_title = parts[0] if parts else header_body
             elif ", " in header_body:
                 parts = [p.strip() for p in header_body.split(",", 1) if p.strip()]
-                if len(parts) == 2 and not re.match(r"^(?:[A-Z]{2}|USA|UK|India|Remote)$", parts[1]):
-                    role_title, company = parts[0], parts[1]
+                if len(parts) == 2:
+                    if re.search(r"\b(Limited|Ltd|Inc|Corp|LLC|Pvt|Solutions|Systems|Technologies|Labs)\b", parts[0], re.IGNORECASE) or re.match(
+                        r"^(?:[A-Z]{2}|USA|UK|India|Remote|Pune|Bengaluru|Bangalore|Mumbai|Hyderabad|Chennai|Delhi|Ahmedabad|London|New York|San Francisco|Austin|Seattle|Toronto|Berlin|Singapore)$",
+                        parts[1],
+                        re.IGNORECASE,
+                    ):
+                        company, location = parts[0], parts[1]
+                    else:
+                        role_title, company = parts[0], parts[1]
                 else:
                     role_title = header_body
             else:
@@ -957,12 +985,28 @@ def _extract_experience(exp_lines: List[str]) -> List[Dict[str, Any]]:
                     ],
                 }
                 experiences.append(current_entry)
+        elif (
+            not is_bullet
+            and current_entry is not None
+            and current_entry["roles"][-1]["title"] == "Specialist"
+            and not current_entry["roles"][-1]["bullets"]
+            and len(clean) <= 70
+            and not clean.endswith(".")
+        ):
+            # Line 2 of a 2-line header where Line 1 had "Company   Dates" and Line 2 has "Role Title"
+            current_entry["roles"][-1]["title"] = clean
+        elif not is_bullet and current_entry is not None and current_entry["roles"][-1]["bullets"] and len(clean) > 2:
+            # Wrapped continuation line of the previous bullet in PDF text
+            prev = current_entry["roles"][-1]["bullets"][-1]
+            if prev.endswith("-"):
+                current_entry["roles"][-1]["bullets"][-1] = prev[:-1] + clean
+            else:
+                current_entry["roles"][-1]["bullets"][-1] = prev + " " + clean
         elif not is_bullet and len(clean) <= 85 and not clean.endswith(".") and not pending_header:
-            # Likely the first line of a 2-line experience header (e.g., "Acme Corp   Bengaluru, India")
+            # Likely the first line of a 2-line experience header (e.g., "Acme Corp   London, UK")
             pending_header = clean
         else:
             if pending_header:
-                # Pending line wasn't followed by a dated role; treat it as a standalone role/company header if no entry yet
                 if current_entry is None:
                     p_comp, p_loc = _split_company_location(pending_header)
                     current_entry = {
@@ -1024,17 +1068,38 @@ def extract_profile_from_text(text: str) -> Dict[str, Any]:
             name = cleaned
             break
 
-    # Location heuristic from header lines (e.g. "Austin, TX", "Pune, India", "Ahmedabad, Gujarat")
+    # Location heuristic from header lines only (e.g. "Austin, TX", "Pune, India", "Ahmedabad, Gujarat")
     location = ""
-    header_blob = "\n".join(lines[:12])
+    _NON_LOC_WORDS = {
+        "university", "college", "institute", "engineer", "analyst", "developer",
+        "sql", "python", "power", "excel", "react", "aws", "java", "html", "css",
+        "api", "data", "tableau", "docker", "git", "linux", "automation", "testing",
+    }
+    _KNOWN_REGIONS = (
+        r"[A-Z]{2}|India|USA|UK|United\s+States|United\s+Kingdom|Canada|Germany|Singapore|"
+        r"Australia|Remote|UAE|Netherlands|Ireland|France|Japan|Gujarat|Maharashtra|"
+        r"Karnataka|Telangana|Tamil\s+Nadu|Delhi|Ontario|California|Texas|New\s+York"
+    )
+    header_lines = [ln for ln in sections.get("header", [])[:8] if ":" not in ln]
+    header_blob = "\n".join(header_lines)
     loc_m = re.search(
-        r"\b([A-Z][A-Za-z .]{1,22},\s*(?:[A-Z]{2}|[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?))\b",
+        rf"\b([A-Z][A-Za-z .]{{1,22}},\s*(?:{_KNOWN_REGIONS}))\b",
         header_blob,
     )
     if loc_m:
         cand = loc_m.group(1).strip()
-        if not any(w in cand.lower() for w in ("university", "college", "institute", "engineer", "analyst", "developer")):
+        cand_words = {w.strip(".,").lower() for w in cand.split()}
+        if not (cand_words & _NON_LOC_WORDS):
             location = cand
+    if not location:
+        city_m = re.search(
+            r"\b(Ahmedabad|Pune|Bengaluru|Bangalore|Mumbai|Hyderabad|Chennai|Delhi|New Delhi|Gurugram|Gurgaon|Noida|Kolkata|"
+            r"London|Manchester|New York|San Francisco|Austin|Seattle|Boston|Chicago|Toronto|Vancouver|Berlin|Munich|Singapore|Dubai|Sydney|Melbourne)\b",
+            header_blob,
+            re.IGNORECASE,
+        )
+        if city_m:
+            location = city_m.group(1)
 
     skills = _extract_skills(text, sections.get("skills", []))
     certifications = _extract_certifications(text, sections.get("certifications", []))
@@ -1052,8 +1117,15 @@ def extract_profile_from_text(text: str) -> Dict[str, Any]:
             if not current_role and role.get("title") and role["title"] != "Experience Highlights":
                 current_role = role["title"]
             for b in role.get("bullets", []):
-                if len(highlights) < 6:
+                if len(highlights) < 8:
                     highlights.append(b)
+
+    if not location and experience:
+        location = experience[0].get("location", "")
+        if not location and "," in (current_company or ""):
+            tail = current_company.split(",")[-1].strip()
+            if 2 <= len(tail) <= 25 and not any(c.isdigit() for c in tail):
+                location = tail
 
     summary = " ".join(sections.get("summary", [])[:4]).strip()
 

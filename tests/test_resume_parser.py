@@ -238,6 +238,40 @@ Data Analyst    Jan '22 - Present
         self.assertEqual(ext["experience"][0]["location"], "Pune, India")
         self.assertEqual(len(ext["experience"][0]["roles"][0]["bullets"]), 1)
 
+    def test_skills_never_mistaken_for_location(self):
+        text = """Sample Candidate
+candidate@example.com | +1-555-0188
+
+Skills
+Languages: Python, HTML, SQL, Power BI, Automation
+"""
+        ext = extract_profile_from_text(text)
+        self.assertEqual(ext["location"], "")
+
+    def test_company_date_line1_role_line2_wrapped_bullets_and_inst_first_edu(self):
+        text = """Sample Candidate
+candidate@example.com | +1-555-0188
+
+Experience
+Acme Limited, Pune    Oct 2021 - Present
+Technology Analyst
+? Led the migration of 1,000+ automation scripts from a legacy framework
+to the Unified Automation Framework.
+? Built CI/CD dashboards for release tracking.
+
+Education
+State Technical University
+B.E. Computer Engineering    2017-2021
+"""
+        ext = extract_profile_from_text(text)
+        self.assertEqual(ext["current_company"], "Acme Limited")
+        self.assertEqual(ext["current_role"], "Technology Analyst")
+        self.assertEqual(ext["location"], "Pune")
+        self.assertEqual(len(ext["highlights"]), 2)
+        self.assertIn("Unified Automation Framework.", ext["highlights"][0])
+        self.assertEqual(ext["education"][0]["institution"], "State Technical University")
+        self.assertEqual(ext["education"][0]["degree"], "B.E. Computer Engineering")
+
 
 if __name__ == "__main__":
     unittest.main()
