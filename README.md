@@ -38,7 +38,7 @@ Works for **any profession, industry, experience level, location, and salary cur
 
 ### 📥 How to Download
 - **Option A — macOS Installer (`.dmg`, Recommended for Mac)**: [Download Career-Agent-Studio-Mac.dmg](https://github.com/dhruvi32/Career-Agent-Studio/releases/latest/download/Career-Agent-Studio-Mac.dmg) (or visit [Releases](https://github.com/dhruvi32/Career-Agent-Studio/releases/latest)).
-- **Option B — Download ZIP (Windows & macOS)**: Click **Code → Download ZIP** on GitHub and extract the folder anywhere (e.g., `Documents` or `Desktop`).
+- **Option B — Windows (1-Click ZIP Download)**: [Download Career-Agent-Studio-main.zip](https://github.com/dhruvi32/Career-Agent-Studio/archive/refs/heads/main.zip), right-click → **Extract All**, and open the extracted folder.
 - **Option C — Clone with Git**:
   ```bash
   git clone https://github.com/dhruvi32/Career-Agent-Studio.git
@@ -63,9 +63,10 @@ Works for **any profession, industry, experience level, location, and salary cur
 3. Complete the one-time onboarding wizard in the app window and click **Save & Scan Live Jobs**.
 
 ### 🪟 Windows (10 / 11)
-1. Double-click **`Start_Career_Agent.bat`** (or run `python launch_app.py open` in Command Prompt / PowerShell).
-2. *(Optional)* Double-click **`Setup_Windows_AutoStart.bat`** if you want the local web server to start automatically on Windows login.
-3. Complete the one-time onboarding wizard and start scanning!
+1. [Download Career-Agent-Studio-main.zip](https://github.com/dhruvi32/Career-Agent-Studio/archive/refs/heads/main.zip) and extract it anywhere (e.g., `Documents` or `Desktop`).
+2. Double-click **`Start_Career_Agent.bat`** (or run `python launch_app.py open` in Command Prompt / PowerShell).
+3. *(Optional)* Double-click **`Setup_Windows_AutoStart.bat`** if you want the local web server to start automatically on Windows login.
+4. Complete the one-time onboarding wizard and start scanning!
 
 ---
 
