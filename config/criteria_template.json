@@ -1,0 +1,27 @@
+{
+  "search_criteria": {
+    "target_roles": [
+      "Software Engineer",
+      "Full Stack Developer",
+      "Data Analyst"
+    ],
+    "locations": [
+      "Remote",
+      "Worldwide Remote"
+    ],
+    "job_type": "Remote or Hybrid",
+    "min_experience_years": 1,
+    "max_experience_years": 6,
+    "expected_salary": "Competitive",
+    "salary_currency": "USD",
+    "match_score_threshold": 60,
+    "target_companies": [
+      "Google",
+      "Amazon",
+      "Microsoft",
+      "Stripe",
+      "Datadog",
+      "GitLab"
+    ]
+  }
+}

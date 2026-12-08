@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Career Agent Studio | Personalized Career Copilot & Application Tracker</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    if (localStorage.getItem("career_agent_theme") === "night") {
+      document.documentElement.classList.add("theme-night");
+    }
+  </script>
+</head>
+<body class="min-h-screen antialiased flex flex-col">
+
+  <!-- Top Sticky Glass Navigation Header -->
+  <header class="sticky top-0 z-30 glass-header px-4 sm:px-6 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+
+      <!-- Left: Career Lens Pro Vector Logo & Title -->
+      <div class="flex items-center gap-3">
+        <img src="/logo.svg" alt="Career Agent Studio Logo" class="w-10 h-10 rounded-xl shadow-md ring-2 ring-indigo-500/20">
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold text-base sm:text-lg text-t-primary tracking-tight">Career Agent Studio</h1>
+            <span class="flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-bold bg-emerald-500/15 text-emerald-600 rounded-full border border-emerald-500/30">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 live-pulse-dot"></span>
+              Local
+            </span>
+          </div>
+          <p class="text-[11px] text-t-muted font-medium hidden sm:block">ATS Copilot • Resume Tailoring • Lifecycle Tracker</p>
+        </div>
+      </div>
+
+      <!-- Center: Main Navigation Tabs -->
+      <nav class="nav-pill-wrap flex items-center gap-1.5 p-1 rounded-2xl">
+        <button id="tabNewJobs" class="tab-btn active px-4 py-1.5 font-bold text-xs rounded-xl flex items-center gap-2">
+          <span>⚡ Fresh Opportunities</span>
+          <span id="badgeNewJobs" class="px-2 py-0.5 text-[10px] bg-white/25 text-white rounded-full font-extrabold">0</span>
+        </button>
+        <button id="tabTracker" class="tab-btn px-4 py-1.5 font-bold text-xs rounded-xl flex items-center gap-2">
+          <span>📋 Lifecycle Tracker</span>
+          <span id="badgeTracker" class="px-2 py-0.5 text-[10px] bg-amber-500/20 text-amber-600 rounded-full font-extrabold">0</span>
+        </button>
+      </nav>
+
+      <!-- Right: Theme, Profile & Resume, Preferences, Refresh & Scan -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <div id="trackerViewControls" class="hidden flex items-center gap-1 nav-pill-wrap p-1 rounded-xl text-xs">
+          <button id="btnViewKanban" class="px-3 py-1 rounded-lg bg-indigo-600 text-white font-semibold shadow-sm">Kanban</button>
+          <button id="btnViewTable" class="px-3 py-1 rounded-lg text-t-secondary font-semibold">Table</button>
+        </div>
+
+        <button id="btnThemeToggle" class="px-3 py-2 themed-card hover:border-indigo-400 font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-1.5 active:scale-95" title="Switch between Default & Night Mode">
+          <span id="themeIcon">🌙</span>
+          <span id="themeLabel" class="hidden md:inline">Night</span>
+        </button>
+
+        <button id="btnOpenProfile" class="px-3 py-2 themed-card hover:border-indigo-400 font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-1.5 active:scale-95" title="Edit Profile, Skills & Upload Resume">
+          <span>👤</span>
+          <span class="hidden md:inline">Profile &amp; Resume</span>
+        </button>
+
+        <button id="btnOpenSettings" class="px-3 py-2 themed-card hover:border-indigo-400 font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-1.5 active:scale-95" title="Configure Target Roles, Locations & Salary">
+          <span>⚙️</span>
+          <span class="hidden md:inline">Preferences</span>
+        </button>
+
+        <button id="btnRefreshJobs" class="px-3 py-2 themed-card hover:border-sky-400 font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-1.5 active:scale-95" title="Sync instantly from local vault">
+          <svg id="refreshIcon" class="w-3.5 h-3.5 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+          </svg>
+          <span class="hidden sm:inline">Refresh</span>
+        </button>
+
+        <button id="btnScanJobs" class="px-4 py-2 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-500 hover:via-purple-500 hover:to-pink-500 text-white font-bold text-xs rounded-xl shadow-md shadow-indigo-500/30 transition-all flex items-center gap-1.5 active:scale-95 disabled:opacity-50">
+          <svg id="scanSpinner" class="hidden w-3.5 h-3.5 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+          </svg>
+          <span id="scanBtnText">⚡ Scan Live Jobs</span>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6">
+
+    <!-- Hero Spotlight Banner -->
+    <section class="hero-spotlight rounded-2xl p-5 sm:p-6 text-white">
+      <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-100">
+            <span class="px-2 py-0.5 rounded-full bg-white/20">Personalized Career Copilot</span>
+            <span id="heroFollowUpAlert" class="hidden px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-extrabold cursor-pointer">⏰ Follow-ups Due</span>
+          </div>
+          <h2 id="heroGreeting" class="text-xl sm:text-2xl font-extrabold tracking-tight">Ready to land your next high-impact role!</h2>
+          <p id="heroSubtitle" class="text-xs sm:text-sm text-indigo-100/90 font-medium">
+            Discovering live roles tailored to your resume, preferred locations, salary goals &amp; ATS keyword fit.
+          </p>
+        </div>
+
+        <!-- Dynamic Quick-Filter Presets -->
+        <div id="heroQuickPresets" class="flex flex-wrap items-center gap-2">
+          <button class="hero-chip px-3.5 py-1.5 rounded-full text-xs font-bold" onclick="applyQuickPreset('top90')">🔥 Top 90%+ Picks</button>
+          <button class="hero-chip px-3.5 py-1.5 rounded-full text-xs font-bold" onclick="applyQuickPreset('remote')">🌍 Remote</button>
+          <button class="hero-chip px-3.5 py-1.5 rounded-full text-xs font-bold" onclick="applyQuickPreset('reset')">✨ Show All</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Metrics Ribbon -->
+    <section id="statsBar" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+      <div class="kpi-card kpi-sky p-4 flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-sky-500/15 text-sky-500 flex items-center justify-center text-xl">🌐</div>
+        <div>
+          <span class="text-[11px] font-bold text-t-muted uppercase tracking-wider block">Discovered</span>
+          <span id="statDiscovered" class="font-extrabold text-2xl text-sky-500 leading-tight">0</span>
+        </div>
+      </div>
+
+      <div class="kpi-card kpi-emerald p-4 flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center text-xl">⚡</div>
+        <div>
+          <span id="kpiMatchesLabel" class="text-[11px] font-bold text-t-muted uppercase tracking-wider block">Matches (≥60%)</span>
+          <span id="statHighMatch" class="font-extrabold text-2xl text-emerald-500 leading-tight">0</span>
+        </div>
+      </div>
+
+      <div class="kpi-card kpi-amber p-4 flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center text-xl">🚀</div>
+        <div>
+          <span class="text-[11px] font-bold text-t-muted uppercase tracking-wider block">Applied</span>
+          <span id="statApplied" class="font-extrabold text-2xl text-amber-500 leading-tight">0</span>
+        </div>
+      </div>
+
+      <div class="kpi-card kpi-purple p-4 flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-purple-500/15 text-purple-500 flex items-center justify-center text-xl">📞</div>
+        <div>
+          <span class="text-[11px] font-bold text-t-muted uppercase tracking-wider block">Interviewing</span>
+          <span id="statInterview" class="font-extrabold text-2xl text-purple-500 leading-tight">0</span>
+        </div>
+      </div>
+
+      <div class="kpi-card kpi-rose p-4 flex items-center gap-3.5 col-span-2 sm:col-span-1">
+        <div class="w-11 h-11 rounded-2xl bg-rose-500/15 text-rose-500 flex items-center justify-center text-xl">🏆</div>
+        <div>
+          <span class="text-[11px] font-bold text-t-muted uppercase tracking-wider block">Offers</span>
+          <span id="statOffers" class="font-extrabold text-2xl text-rose-500 leading-tight">0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 1: FRESH DISCOVERED JOBS -->
+    <section id="viewNewJobs" class="space-y-6">
+      <div class="glass-panel rounded-2xl p-4 flex flex-col lg:flex-row items-center justify-between gap-4">
+        <div class="relative w-full lg:w-96">
+          <input type="text" id="searchInput" placeholder="Search role, company, or skill..."
+                 class="w-full themed-input rounded-xl px-4 py-2.5 text-xs transition-all">
+          <span class="absolute right-3.5 top-2.5 text-t-muted text-[10px] font-mono themed-card px-1.5 py-0.5 rounded">⌘K</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+          <div id="locationFilterChips" class="flex flex-wrap items-center gap-2">
+            <button class="loc-chip active px-3.5 py-1.5 rounded-full text-xs font-semibold" data-loc="">All Locations</button>
+            <button class="loc-chip px-3.5 py-1.5 rounded-full text-xs font-semibold" data-loc="Remote">Remote</button>
+          </div>
+
+          <select id="companyFilter" class="themed-input text-xs font-semibold rounded-xl px-3 py-2 cursor-pointer">
+            <option value="">All Companies</option>
+          </select>
+
+          <div class="flex items-center gap-2 themed-card px-3 py-1.5 rounded-xl">
+            <span class="text-xs text-t-muted font-semibold">Min Match:</span>
+            <input type="range" id="scoreFilter" min="0" max="100" step="5" value="60" class="w-20 accent-indigo-500 cursor-pointer">
+            <span id="scoreFilterVal" class="text-xs font-extrabold text-emerald-500">60%</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="jobsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+
+      <div id="jobsEmptyState" class="hidden text-center py-16 glass-panel rounded-2xl border-dashed border-2">
+        <span class="text-4xl">🔍</span>
+        <h3 class="text-base font-bold text-t-primary mt-3">No matching job listings found yet</h3>
+        <p class="text-xs text-t-muted max-w-md mx-auto mt-1">Click "⚡ Scan Live Jobs" to fetch fresh openings matching your profile, or try lowering the minimum match slider.</p>
+      </div>
+    </section>
+
+    <!-- VIEW 2: APPLICATION TRACKER -->
+    <section id="viewTracker" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-4 glass-panel rounded-2xl p-4">
+        <div>
+          <h2 class="text-sm font-extrabold text-t-primary">Application Pipeline, Notes &amp; Follow-Up Watchdog</h2>
+          <p class="text-xs text-t-muted">Track interview schedules, recruiter logs, and auto-detected 5-day follow-up reminders.</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <a href="/data/applications.csv" download="applications.csv" class="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-xs font-bold text-white rounded-xl flex items-center gap-1.5 shadow-md shadow-emerald-500/20 transition-all">
+            <span>📥 Export to CSV / Excel</span>
+          </a>
+        </div>
+      </div>
+
+      <div id="kanbanContainer" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4 overflow-x-auto pb-6">
+        <div class="kanban-col p-3 flex flex-col gap-3 min-w-[235px]">
+          <div class="flex items-center justify-between kanban-header-identified pb-2">
+            <span class="font-bold text-xs text-t-secondary">🔍 Identified</span>
+            <span id="colCountIdentified" class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-500/15 text-t-secondary">0</span>
+          </div>
+          <div id="colIdentified" class="kanban-cards flex flex-col gap-2.5 flex-1 min-h-[300px]"></div>
+        </div>
+
+        <div class="kanban-col p-3 flex flex-col gap-3 min-w-[235px]">
+          <div class="flex items-center justify-between kanban-header-tailored pb-2">
+            <span class="font-bold text-xs text-cyan-500">📄 Tailored</span>
+            <span id="colCountTailored" class="text-xs font-bold bg-cyan-500/15 text-cyan-500 px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <div id="colTailored" class="kanban-cards flex flex-col gap-2.5 flex-1 min-h-[300px]"></div>
+        </div>
+
+        <div class="kanban-col p-3 flex flex-col gap-3 min-w-[235px]">
+          <div class="flex items-center justify-between kanban-header-applied pb-2">
+            <span class="font-bold text-xs text-amber-500">🚀 Applied</span>
+            <span id="colCountApplied" class="text-xs font-bold bg-amber-500/15 text-amber-500 px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <div id="colApplied" class="kanban-cards flex flex-col gap-2.5 flex-1 min-h-[300px]"></div>
+        </div>
+
+        <div class="kanban-col p-3 flex flex-col gap-3 min-w-[235px]">
+          <div class="flex items-center justify-between kanban-header-screening pb-2">
+            <span class="font-bold text-xs text-blue-500">📞 Screening</span>
+            <span id="colCountScreening" class="text-xs font-bold bg-blue-500/15 text-blue-500 px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <div id="colScreening" class="kanban-cards flex flex-col gap-2.5 flex-1 min-h-[300px]"></div>
+        </div>
+
+        <div class="kanban-col p-3 flex flex-col gap-3 min-w-[235px]">
+          <div class="flex items-center justify-between kanban-header-interview pb-2">
+            <span class="font-bold text-xs text-purple-500">🎯 Interview</span>
+            <span id="colCountInterview" class="text-xs font-bold bg-purple-500/15 text-purple-500 px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <div id="colInterview" class="kanban-cards flex flex-col gap-2.5 flex-1 min-h-[300px]"></div>
+        </div>
+
+        <div class="kanban-col p-3 flex flex-col gap-3 min-w-[235px]">
+          <div class="flex items-center justify-between kanban-header-offer pb-2">
+            <span class="font-bold text-xs text-emerald-500">🏆 Offer</span>
+            <span id="colCountOffer" class="text-xs font-bold bg-emerald-500/15 text-emerald-500 px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <div id="colOffer" class="kanban-cards flex flex-col gap-2.5 flex-1 min-h-[300px]"></div>
+        </div>
+      </div>
+
+      <div id="tableContainer" class="hidden glass-panel rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="text-t-muted uppercase font-bold border-b border-slate-500/20">
+              <tr>
+                <th class="px-4 py-3.5">Company</th>
+                <th class="px-4 py-3.5">Role</th>
+                <th class="px-4 py-3.5">Location</th>
+                <th class="px-4 py-3.5">Status</th>
+                <th class="px-4 py-3.5">Interview / Updated</th>
+                <th class="px-4 py-3.5">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="trackerTableBody" class="divide-y divide-slate-500/15 text-t-secondary"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- MODAL: ONE-TIME FIRST-RUN ONBOARDING       -->
+  <!-- ========================================== -->
+  <div id="modalOnboarding" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-2xl themed-card rounded-2xl p-6 sm:p-7 shadow-2xl space-y-5 my-auto max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <img src="/logo.svg" alt="Logo" class="w-10 h-10 rounded-xl shadow-md">
+          <div>
+            <h2 class="font-extrabold text-t-primary text-lg leading-tight">Welcome to Career Agent Studio</h2>
+            <p class="text-xs text-t-muted">Set up your profile once — everything tailors automatically to your resume and goals.</p>
+          </div>
+        </div>
+        <button id="btnCloseOnboarding" type="button" class="hidden text-t-muted hover:text-t-primary text-lg" title="Close">✕</button>
+      </div>
+
+      <!-- 3-Step Indicator -->
+      <div class="grid grid-cols-3 gap-2 text-[11px] font-bold">
+        <div id="stepPill1" class="step-pill active px-3 py-2 rounded-xl text-center">1. Resume Input</div>
+        <div id="stepPill2" class="step-pill px-3 py-2 rounded-xl text-center">2. Profile &amp; Skills</div>
+        <div id="stepPill3" class="step-pill px-3 py-2 rounded-xl text-center">3. Job Preferences</div>
+      </div>
+
+      <!-- STEP 1: RESUME UPLOAD OR PASTE -->
+      <div id="onboardStep1" class="space-y-4 text-xs">
+        <div id="onboardDropzone" class="dropzone-box rounded-2xl p-6 text-center cursor-pointer space-y-2">
+          <div class="text-3xl">📄</div>
+          <p class="font-extrabold text-sm text-t-primary">Upload your Resume (.PDF, .DOCX, or .TXT)</p>
+          <p class="text-t-muted">Drag &amp; drop here, or click to browse a file from your computer</p>
+          <input type="file" id="onboardFileInput" accept=".pdf,.docx,.txt,.md" class="hidden">
+          <div id="onboardFileStatus" class="hidden text-xs font-bold text-indigo-500 pt-1"></div>
+        </div>
+
+        <div class="flex items-center gap-3 text-t-muted">
+          <div class="flex-1 h-px bg-slate-500/20"></div>
+          <span class="font-bold uppercase text-[10px]">Or Paste Resume Text</span>
+          <div class="flex-1 h-px bg-slate-500/20"></div>
+        </div>
+
+        <div>
+          <textarea id="onboardResumeText" rows="6" placeholder="Paste your resume content here (Name, Experience, Skills, Education, Certifications)..."
+                    class="w-full themed-input rounded-xl px-3.5 py-2.5 font-mono text-[11px]"></textarea>
+        </div>
+
+        <div id="onboardParseWarning" class="hidden p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 font-semibold"></div>
+
+        <div class="flex items-center justify-between pt-2">
+          <button id="btnSkipToManual" type="button" class="px-4 py-2 themed-input font-semibold rounded-xl hover:border-indigo-400">
+            Fill Manually Instead →
+          </button>
+          <button id="btnParseAndNext" type="button" class="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold rounded-xl shadow-md">
+            Extract Details &amp; Continue →
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 2: REVIEW & EDIT EXTRACTED PROFILE -->
+      <div id="onboardStep2" class="hidden space-y-3.5 text-xs">
+        <div id="onboardExtractBanner" class="hidden p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 font-bold"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Full Name *</label>
+            <input type="text" id="obName" placeholder="e.g. Jordan Taylor" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Email Address</label>
+            <input type="email" id="obEmail" placeholder="jordan@example.com" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Phone Number</label>
+            <input type="text" id="obPhone" placeholder="+1-555-0199" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Current City / Location</label>
+            <input type="text" id="obLocation" placeholder="e.g. Austin, TX or Bengaluru, India" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">LinkedIn URL</label>
+            <input type="text" id="obLinkedin" placeholder="https://linkedin.com/in/..." class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">GitHub / Portfolio URL</label>
+            <input type="text" id="obGithub" placeholder="https://github.com/..." class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Current / Latest Role</label>
+            <input type="text" id="obRole" placeholder="e.g. Full Stack Engineer" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Current / Latest Company</label>
+            <input type="text" id="obCompany" placeholder="e.g. Acme Corp" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Total Experience (Years)</label>
+            <input type="number" step="0.5" min="0" max="50" id="obExpYears" placeholder="3" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Highest Degree</label>
+            <input type="text" id="obDegree" placeholder="e.g. B.S. Computer Science" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">University / College</label>
+            <input type="text" id="obInstitution" placeholder="Used for Alumni Referrals" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Grad Period / GPA</label>
+            <input type="text" id="obEduPeriod" placeholder="e.g. 2018-2022" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Key Skills (comma-separated)</label>
+          <input type="text" id="obSkills" placeholder="Python, TypeScript, React, SQL, AWS, Docker" class="w-full themed-input rounded-xl px-3 py-2">
+        </div>
+
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Certifications (comma-separated, optional)</label>
+          <input type="text" id="obCerts" placeholder="AWS Solutions Architect, PMP, Google Data Analytics" class="w-full themed-input rounded-xl px-3 py-2">
+        </div>
+
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Key Career Highlights (one per line — used in tailored resumes &amp; pitches)</label>
+          <textarea id="obHighlights" rows="3" placeholder="Built distributed APIs handling 50k req/min&#10;Reduced reporting latency by 40% using automated pipelines" class="w-full themed-input rounded-xl px-3 py-2"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <button id="btnStep2Back" type="button" class="px-4 py-2 themed-input font-semibold rounded-xl">← Back</button>
+          <button id="btnStep2Next" type="button" class="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold rounded-xl shadow-md">
+            Continue to Job Preferences →
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 3: JOB SEARCH PREFERENCES -->
+      <div id="onboardStep3" class="hidden space-y-3.5 text-xs">
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Area of Interest / Target Roles * (comma-separated)</label>
+          <input type="text" id="obTargetRoles" placeholder="e.g. Software Engineer, Backend Developer, Data Analyst" class="w-full themed-input rounded-xl px-3 py-2">
+        </div>
+
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Preferred Locations * (comma-separated)</label>
+          <input type="text" id="obTargetLocations" placeholder="e.g. Remote, San Francisco, London, Bengaluru" class="w-full themed-input rounded-xl px-3 py-2">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Expected Salary</label>
+            <input type="text" id="obSalary" placeholder="e.g. 120k-150k or 15-22 LPA" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Currency</label>
+            <select id="obCurrency" class="w-full themed-input rounded-xl px-3 py-2 cursor-pointer">
+              <option value="USD">USD ($)</option>
+              <option value="INR">INR (LPA)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="GBP">GBP (£)</option>
+              <option value="CAD">CAD (C$)</option>
+              <option value="AUD">AUD (A$)</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Min Match Score (%)</label>
+            <input type="number" id="obThreshold" min="0" max="100" value="60" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Min Experience (Yrs)</label>
+            <input type="number" id="obMinExp" min="0" max="40" value="1" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Max Experience (Yrs)</label>
+            <input type="number" id="obMaxExp" min="0" max="50" value="8" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Target / Dream Companies (optional, comma-separated)</label>
+          <input type="text" id="obTargetCompanies" placeholder="e.g. Stripe, Google, Amazon, GitLab, Datadog" class="w-full themed-input rounded-xl px-3 py-2">
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <button id="btnStep3Back" type="button" class="px-4 py-2 themed-input font-semibold rounded-xl">← Back</button>
+          <button id="btnFinishOnboarding" type="button" class="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl shadow-md">
+            🚀 Save Profile &amp; Scan Live Jobs
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: EDIT PROFILE & RE-UPLOAD RESUME     -->
+  <!-- ========================================== -->
+  <div id="modalProfile" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-2xl themed-card rounded-2xl p-6 shadow-2xl space-y-4 my-auto max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-t-primary text-base">👤 My Profile &amp; Resume</h3>
+        <button id="btnCloseProfile" class="text-t-muted hover:text-t-primary text-lg">✕</button>
+      </div>
+
+      <div class="p-3.5 rounded-xl dropzone-box flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+        <div>
+          <p class="font-bold text-t-primary">Update from a new Resume (.PDF, .DOCX, .TXT)</p>
+          <p class="text-t-muted">Auto-extracts skills, certs, experience &amp; education into the fields below.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="file" id="profFileInput" accept=".pdf,.docx,.txt,.md" class="hidden">
+          <button id="btnProfUpload" type="button" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl whitespace-nowrap">
+            📄 Upload Resume
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Full Name *</label>
+            <input type="text" id="profName" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Email</label>
+            <input type="email" id="profEmail" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Phone</label>
+            <input type="text" id="profPhone" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Location</label>
+            <input type="text" id="profLocation" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">LinkedIn URL</label>
+            <input type="text" id="profLinkedin" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">GitHub / Portfolio URL</label>
+            <input type="text" id="profGithub" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Current / Latest Role</label>
+            <input type="text" id="profRole" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Current / Latest Company</label>
+            <input type="text" id="profCompany" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Experience (Years)</label>
+            <input type="number" step="0.5" min="0" id="profExpYears" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Degree</label>
+            <input type="text" id="profDegree" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">University / College</label>
+            <input type="text" id="profInstitution" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Grad Period / GPA</label>
+            <input type="text" id="profEduPeriod" placeholder="e.g. 2018-2022" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Skills (comma-separated)</label>
+          <input type="text" id="profSkills" class="w-full themed-input rounded-xl px-3 py-2">
+        </div>
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Certifications (comma-separated)</label>
+          <input type="text" id="profCerts" class="w-full themed-input rounded-xl px-3 py-2">
+        </div>
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Key Career Highlights (one per line)</label>
+          <textarea id="profHighlights" rows="3" class="w-full themed-input rounded-xl px-3 py-2"></textarea>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="btnCancelProfile" class="px-4 py-2 themed-input font-semibold text-xs rounded-xl">Cancel</button>
+        <button id="btnSaveProfile" class="px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-xs rounded-xl shadow-md">Save Profile &amp; Rescan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: CAREER COPILOT ASSET DRAWER         -->
+  <!-- ========================================== -->
+  <div id="assetModal" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex justify-end">
+    <div class="w-full max-w-2xl themed-card border-l h-full flex flex-col shadow-2xl animate-slide-left">
+      <div class="p-6 border-b border-slate-500/20 flex items-center justify-between">
+        <div>
+          <span id="drawerBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-500">REQ-ID</span>
+          <h2 id="drawerTitle" class="text-base font-extrabold text-t-primary mt-1.5">Role Title</h2>
+          <p id="drawerCompany" class="text-xs text-t-muted font-medium">Company • Location</p>
+        </div>
+        <button id="btnCloseDrawer" class="text-t-muted hover:text-t-primary text-xl p-2 rounded-xl transition-all">✕</button>
+      </div>
+
+      <div class="flex overflow-x-auto border-b border-slate-500/20 px-6 gap-5 text-xs font-bold">
+        <button id="drawerTabAts" class="drawer-tab py-3.5 border-b-2 border-indigo-500 text-indigo-500 whitespace-nowrap">📊 ATS Fit &amp; Cover Pitch</button>
+        <button id="drawerTabCheat" class="drawer-tab py-3.5 border-b-2 border-transparent text-t-muted whitespace-nowrap">🎯 Interview Prep</button>
+        <button id="drawerTabAlumni" class="drawer-tab py-3.5 border-b-2 border-transparent text-t-muted whitespace-nowrap">🤝 Alumni &amp; Recruiters</button>
+        <button id="drawerTabResume" class="drawer-tab py-3.5 border-b-2 border-transparent text-t-muted whitespace-nowrap">📄 ATS Resume</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
+        <div id="drawerContentAts" class="space-y-4">
+          <div class="p-4 rounded-xl border border-emerald-500/25 bg-emerald-500/10 space-y-2">
+            <h4 class="font-extrabold text-emerald-600">✅ Matched ATS Keywords (In Your Profile)</h4>
+            <div id="atsMatchedTags" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="p-4 rounded-xl border border-amber-500/25 bg-amber-500/10 space-y-2">
+            <h4 class="font-extrabold text-amber-600">⚡ JD Keywords to Highlight in Screening</h4>
+            <div id="atsMissingTags" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="p-4 themed-card rounded-xl space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h4 class="font-extrabold text-t-primary">✉️ 1-Click "Why Me" Cover Note / Pitch</h4>
+              <button onclick="copyElementText('coverNoteBox')" class="px-3 py-1 bg-indigo-500/15 hover:bg-indigo-500 hover:text-white text-indigo-500 rounded-lg font-bold transition-colors">Copy Pitch</button>
+            </div>
+            <pre id="coverNoteBox" class="text-[11px] themed-input p-3.5 rounded-xl font-mono whitespace-pre-wrap"></pre>
+          </div>
+        </div>
+
+        <div id="drawerContentCheat" class="hidden space-y-4">
+          <div class="flex items-center justify-between themed-card p-3.5 rounded-xl">
+            <span class="font-semibold text-t-secondary">Open standalone cheat-sheet:</span>
+            <a id="linkOpenCheatSheet" href="#" target="_blank" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg">Open &amp; Print ↗</a>
+          </div>
+          <iframe id="iframeCheatSheet" class="w-full h-[500px] bg-white rounded-xl border border-slate-500/20"></iframe>
+        </div>
+
+        <div id="drawerContentAlumni" class="hidden space-y-4">
+          <div class="p-4 themed-card rounded-xl space-y-2.5">
+            <h4 class="font-extrabold text-t-primary">🔎 Direct Hiring Authority &amp; Alumni Search</h4>
+            <div class="flex flex-col gap-2 pt-1">
+              <a id="linkRecruiterSearch" href="#" target="_blank" class="px-3.5 py-2.5 bg-purple-500/10 hover:bg-purple-500/20 rounded-xl border border-purple-500/25 text-purple-500 font-bold flex items-center justify-between">
+                <span>👔 Recruiters at Company</span><span>Open LinkedIn ↗</span>
+              </a>
+              <a id="linkHiringManagerSearch" href="#" target="_blank" class="px-3.5 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 rounded-xl border border-rose-500/25 text-rose-500 font-bold flex items-center justify-between">
+                <span>🎯 Hiring Managers at Company</span><span>Open LinkedIn ↗</span>
+              </a>
+              <a id="linkAlumniCollege" href="#" target="_blank" class="px-3.5 py-2.5 bg-sky-500/10 hover:bg-sky-500/20 rounded-xl border border-sky-500/25 text-sky-500 font-bold flex items-center justify-between">
+                <span id="labelAlumniCollege">🎓 University Alumni at Company</span><span>Open LinkedIn ↗</span>
+              </a>
+              <a id="linkAlumniCompany" href="#" target="_blank" class="px-3.5 py-2.5 bg-indigo-500/10 hover:bg-indigo-500/20 rounded-xl border border-indigo-500/25 text-indigo-500 font-bold flex items-center justify-between">
+                <span id="labelAlumniCompany">🏢 Ex-Company Peers at Company</span><span>Open LinkedIn ↗</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="p-4 themed-card rounded-xl space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h4 class="font-extrabold text-t-primary">Pre-Written Referral Outreach Script</h4>
+              <button onclick="copyElementText('msgAlum1')" class="px-3 py-1 bg-indigo-500/15 hover:bg-indigo-500 hover:text-white text-indigo-500 rounded-lg font-bold">Copy Message</button>
+            </div>
+            <pre id="msgAlum1" class="text-[11px] themed-input p-3.5 rounded-xl font-mono whitespace-pre-wrap"></pre>
+          </div>
+        </div>
+
+        <div id="drawerContentResume" class="hidden space-y-4">
+          <div class="flex items-center justify-between themed-card p-3.5 rounded-xl">
+            <span class="font-semibold text-t-secondary">Tailored ATS resume (Print / Save as PDF):</span>
+            <a id="linkOpenResume" href="#" target="_blank" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg">Open &amp; Print PDF 🖨️</a>
+          </div>
+          <iframe id="iframeResume" class="w-full h-[500px] bg-white rounded-xl border border-slate-500/20"></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MARK AS APPLIED -->
+  <div id="modalApplyConfirm" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md themed-card rounded-2xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-t-primary text-base">Mark Application as Submitted?</h3>
+        <button id="btnCancelApplyModal" class="text-t-muted hover:text-t-primary text-lg">✕</button>
+      </div>
+      <p class="text-xs text-t-muted">This role moves directly into your Application Lifecycle Tracker with today's timestamp.</p>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Company &amp; Role:</label>
+          <div id="modalApplyJobInfo" class="p-3 themed-input rounded-xl font-bold"></div>
+        </div>
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Optional Note / Referral Name:</label>
+          <input type="text" id="modalApplyNote" placeholder="e.g. Applied via official portal" class="w-full themed-input rounded-xl px-3 py-2">
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="btnCancelApplyConfirm" class="px-4 py-2 themed-input font-semibold text-xs rounded-xl">Cancel</button>
+        <button id="btnConfirmApply" class="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold text-xs rounded-xl shadow-md">Confirm &amp; Move to Tracker</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT APPLICATION NOTES -->
+  <div id="modalEditApp" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md themed-card rounded-2xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-t-primary text-base">📝 Application Notes &amp; Interview Date</h3>
+        <button id="btnCloseEditApp" class="text-t-muted hover:text-t-primary text-lg">✕</button>
+      </div>
+      <div id="editAppHeader" class="text-xs font-bold text-indigo-500"></div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Interview / Follow-Up Date:</label>
+          <input type="date" id="editAppInterviewDate" class="w-full themed-input rounded-xl px-3 py-2">
+        </div>
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Add Recruiter Contact / Round Notes:</label>
+          <textarea id="editAppNote" rows="3" placeholder="e.g. Recruiter screen scheduled..." class="w-full themed-input rounded-xl px-3 py-2"></textarea>
+        </div>
+        <div>
+          <label class="block text-t-muted font-semibold mb-1">History Log:</label>
+          <pre id="editAppHistory" class="text-[11px] themed-input p-2.5 rounded-xl max-h-28 overflow-y-auto font-mono whitespace-pre-wrap"></pre>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="btnCancelEditApp" class="px-4 py-2 themed-input font-semibold text-xs rounded-xl">Cancel</button>
+        <button id="btnSaveEditApp" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl">Save Updates</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TARGET PREFERENCES -->
+  <div id="modalSettings" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg themed-card rounded-2xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-t-primary text-base">⚙️ Search Preferences &amp; Target Criteria</h3>
+        <button id="btnCloseSettings" class="text-t-muted hover:text-t-primary text-lg">✕</button>
+      </div>
+      <p class="text-xs text-t-muted">Customize your job search directly from the app (no JSON editing required).</p>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Target Roles (comma-separated):</label>
+          <input type="text" id="setRoles" class="w-full themed-input rounded-xl px-3 py-2">
+        </div>
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Preferred Locations (comma-separated):</label>
+          <input type="text" id="setLocations" class="w-full themed-input rounded-xl px-3 py-2">
+        </div>
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Target Companies (comma-separated):</label>
+          <textarea id="setCompanies" rows="2" class="w-full themed-input rounded-xl px-3 py-2"></textarea>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Expected Salary:</label>
+            <input type="text" id="setSalary" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Currency:</label>
+            <select id="setCurrency" class="w-full themed-input rounded-xl px-3 py-2 cursor-pointer">
+              <option value="USD">USD ($)</option>
+              <option value="INR">INR (LPA)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="GBP">GBP (£)</option>
+              <option value="CAD">CAD (C$)</option>
+              <option value="AUD">AUD (A$)</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Min Match (%):</label>
+            <input type="number" id="setThreshold" min="0" max="100" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Min Experience (Yrs):</label>
+            <input type="number" id="setMinExp" min="0" max="40" step="0.5" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Max Experience (Yrs):</label>
+            <input type="number" id="setMaxExp" min="0" max="50" step="0.5" class="w-full themed-input rounded-xl px-3 py-2">
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="btnCancelSettings" class="px-4 py-2 themed-input font-semibold text-xs rounded-xl">Cancel</button>
+        <button id="btnSaveSettings" class="px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-xs rounded-xl shadow-md">Save &amp; Rescan Jobs</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer"></div>
+  <script src="app.js"></script>
+</body>
+</html>

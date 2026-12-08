@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="plumBg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#17082E"/>
+      <stop offset="55%" stop-color="#270E52"/>
+      <stop offset="100%" stop-color="#43147A"/>
+    </linearGradient>
+    <linearGradient id="lensRing" x1="12" y1="14" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDA4AF"/>
+      <stop offset="45%" stop-color="#F472B6"/>
+      <stop offset="100%" stop-color="#C026D3"/>
+    </linearGradient>
+    <linearGradient id="handleGrad" x1="36" y1="36" x2="50" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9333EA"/>
+      <stop offset="100%" stop-color="#4F46E5"/>
+    </linearGradient>
+    <linearGradient id="bar1" x1="0" y1="32" x2="0" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D8B4FE"/>
+      <stop offset="100%" stop-color="#9333EA"/>
+    </linearGradient>
+    <linearGradient id="bar2" x1="0" y1="27" x2="0" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F9A8D4"/>
+      <stop offset="100%" stop-color="#EC4899"/>
+    </linearGradient>
+    <linearGradient id="bar3" x1="0" y1="22" x2="0" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#plumBg)"/>
+  <rect x="3" y="3" width="58" height="58" rx="17" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.2"/>
+  <line x1="37" y1="37" x2="48.5" y2="48.5" stroke="url(#handleGrad)" stroke-width="7.2" stroke-linecap="round"/>
+  <circle cx="38.5" cy="38.5" r="3.6" fill="#4C1D95" fill-opacity="0.65"/>
+  <circle cx="27.5" cy="27.5" r="14.5" fill="#1A0A35"/>
+  <circle cx="27.5" cy="27.5" r="11.2" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="0.9" stroke-dasharray="2.2 2.2"/>
+  <path d="M27.5 14.2V16.8M27.5 38.2V40.8M14.2 27.5H16.8M38.2 27.5H40.8" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.1" stroke-linecap="round"/>
+  <path d="M17.5 23.2A11.5 11.5 0 0 1 28 16" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round"/>
+  <rect x="19" y="32" width="4.2" height="7" rx="2.1" fill="url(#bar1)"/>
+  <rect x="25.2" y="27.5" width="4.2" height="11.5" rx="2.1" fill="url(#bar2)"/>
+  <rect x="31.4" y="22.5" width="4.2" height="16.5" rx="2.1" fill="url(#bar3)"/>
+  <circle cx="27.5" cy="27.5" r="14.5" stroke="url(#lensRing)" stroke-width="4.2"/>
+  <path d="M17.8 29.8L34.2 17.5" stroke="#FEF08A" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M29.4 17.2L34.7 17.1L33.4 22.3" stroke="#FEF9C3" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M49.5 10.5L51.1 14.9L55.5 16.5L51.1 18.1L49.5 22.5L47.9 18.1L43.5 16.5L47.9 14.9Z" fill="#FEF08A"/>
+</svg>

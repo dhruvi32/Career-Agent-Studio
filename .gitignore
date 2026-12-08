@@ -1,0 +1,41 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+
+# Sensitive Personal User Profile, Preferences & Local Vault Data
+config/profile.json
+config/criteria.json
+user_config.json
+data/*.db
+data/*.json
+data/*.csv
+data/*.bak
+data/*.tmp
+data/*.pid
+data/*.log
+
+# Generated Resumes, Interview Prep & Reports (Contains User PII)
+output/
+output/**
+reports/*.md
+reports/*.html
+
+# Built Installer Archives
+*.dmg
+*.zip

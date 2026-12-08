@@ -1,0 +1,35 @@
+{
+  "personal": {
+    "name": "Your Full Name",
+    "email": "you@example.com",
+    "phone": "",
+    "location": "City, Country",
+    "linkedin_url": "",
+    "github_url": "",
+    "portfolio_url": "",
+    "education": [
+      {
+        "degree": "Bachelor of Science / Engineering",
+        "institution": "Your University",
+        "period": "2018 - 2022",
+        "score": ""
+      }
+    ]
+  },
+  "total_experience_years": 3,
+  "current_role": "Software Engineer",
+  "current_company": "",
+  "summary": "",
+  "skills": [
+    "Python",
+    "SQL",
+    "Problem Solving",
+    "Git"
+  ],
+  "technical_skills": {},
+  "certifications": [],
+  "experience": [],
+  "highlights": [],
+  "awards": [],
+  "raw_resume_text": ""
+}
