@@ -218,6 +218,26 @@ NIT Surathkal | 2014 - 2018 | CGPA: 8.7/10
         self.assertEqual(ext["education"][1]["degree"], "B.Tech in Information Technology")
         self.assertEqual(ext["education"][1]["institution"], "NIT Surathkal")
 
+    def test_two_line_latex_experience_and_header_links(self):
+        text = """Sample Candidate
+Ahmedabad, Gujarat | candidate@example.com | +1-555-0188
+linkedin.com / in / sample-candidate-01 | github.com/sample.dev
+
+Experience
+Horizon Analytics    Pune, India
+Data Analyst    Jan '22 - Present
+- Automated SQL reporting pipelines reducing manual effort by 35%.
+"""
+        ext = extract_profile_from_text(text)
+        self.assertEqual(ext["location"], "Ahmedabad, Gujarat")
+        self.assertEqual(ext["linkedin_url"], "https://linkedin.com/in/sample-candidate-01")
+        self.assertEqual(ext["github_url"], "https://github.com/sample.dev")
+        self.assertEqual(ext["current_company"], "Horizon Analytics")
+        self.assertEqual(ext["current_role"], "Data Analyst")
+        self.assertGreaterEqual(ext["total_experience_years"], 1.0)
+        self.assertEqual(ext["experience"][0]["location"], "Pune, India")
+        self.assertEqual(len(ext["experience"][0]["roles"][0]["bullets"]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

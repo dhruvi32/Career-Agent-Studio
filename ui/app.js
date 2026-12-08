@@ -513,6 +513,7 @@ document.addEventListener("DOMContentLoaded", () => {
       criteria: {
         target_roles: roles,
         locations: locations,
+        job_type: document.getElementById("obJobType")?.value || "Remote or Hybrid",
         salary_currency: document.getElementById("obCurrency").value,
         expected_salary: document.getElementById("obSalary").value.trim() || "Competitive",
         min_experience_years: parseNumOr(document.getElementById("obMinExp").value, 0),
@@ -554,6 +555,24 @@ document.addEventListener("DOMContentLoaded", () => {
       btnFinish.disabled = false;
       btnFinish.innerText = "🚀 Save Profile & Scan Live Jobs";
     }
+  });
+
+  // Suggestion chips for onboarding Step 3 (Roles, Locations, Companies)
+  document.querySelectorAll("[data-chip-target] .ob-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const targetId = chip.closest("[data-chip-target]").dataset.chipTarget;
+      const input = document.getElementById(targetId);
+      const val = chip.dataset.val;
+      if (!input || !val) return;
+      const items = splitCsv(input.value);
+      const existsIdx = items.findIndex((item) => item.toLowerCase() === val.toLowerCase());
+      if (existsIdx >= 0) {
+        items.splice(existsIdx, 1);
+      } else {
+        items.push(val);
+      }
+      input.value = items.join(", ");
+    });
   });
 
   if (btnCloseOnboarding) {

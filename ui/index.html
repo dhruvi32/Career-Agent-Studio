@@ -422,16 +422,48 @@
       <!-- STEP 3: JOB SEARCH PREFERENCES -->
       <div id="onboardStep3" class="hidden space-y-3.5 text-xs">
         <div>
-          <label class="block text-t-secondary font-semibold mb-1">Area of Interest / Target Roles * (comma-separated)</label>
+          <label class="block text-t-secondary font-semibold mb-1">Area of Interest / Target Roles * (comma-separated or click to add)</label>
           <input type="text" id="obTargetRoles" placeholder="e.g. Software Engineer, Backend Developer, Data Analyst" class="w-full themed-input rounded-xl px-3 py-2">
+          <div class="flex flex-wrap gap-1.5 mt-1.5" data-chip-target="obTargetRoles">
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Software Engineer">+ Software Engineer</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Full Stack Developer">+ Full Stack Developer</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Backend Engineer">+ Backend Engineer</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Data Analyst">+ Data Analyst</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Business Intelligence Analyst">+ BI Analyst</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Data Engineer">+ Data Engineer</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="DevOps Engineer">+ DevOps Engineer</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Product Manager">+ Product Manager</button>
+          </div>
         </div>
 
         <div>
-          <label class="block text-t-secondary font-semibold mb-1">Preferred Locations * (comma-separated)</label>
+          <label class="block text-t-secondary font-semibold mb-1">Preferred Locations * (comma-separated or click to add)</label>
           <input type="text" id="obTargetLocations" placeholder="e.g. Remote, San Francisco, London, Bengaluru" class="w-full themed-input rounded-xl px-3 py-2">
+          <div class="flex flex-wrap gap-1.5 mt-1.5" data-chip-target="obTargetLocations">
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Remote">+ Remote</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Hybrid">+ Hybrid</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="San Francisco">+ San Francisco</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="New York">+ New York</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="London">+ London</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Bengaluru">+ Bengaluru</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Pune">+ Pune</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Toronto">+ Toronto</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Berlin">+ Berlin</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Singapore">+ Singapore</button>
+          </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Work Mode</label>
+            <select id="obJobType" class="w-full themed-input rounded-xl px-3 py-2 cursor-pointer">
+              <option value="Remote or Hybrid">Remote or Hybrid</option>
+              <option value="Remote Only">Remote Only</option>
+              <option value="Hybrid">Hybrid</option>
+              <option value="Onsite">Onsite</option>
+              <option value="Any">Any</option>
+            </select>
+          </div>
           <div>
             <label class="block text-t-secondary font-semibold mb-1">Expected Salary</label>
             <input type="text" id="obSalary" placeholder="e.g. 120k-150k or 15-22 LPA" class="w-full themed-input rounded-xl px-3 py-2">
@@ -466,8 +498,17 @@
         </div>
 
         <div>
-          <label class="block text-t-secondary font-semibold mb-1">Target / Dream Companies (optional, comma-separated)</label>
+          <label class="block text-t-secondary font-semibold mb-1">Target / Dream Companies (optional, comma-separated or click to add)</label>
           <input type="text" id="obTargetCompanies" placeholder="e.g. Stripe, Google, Amazon, GitLab, Datadog" class="w-full themed-input rounded-xl px-3 py-2">
+          <div class="flex flex-wrap gap-1.5 mt-1.5" data-chip-target="obTargetCompanies">
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Google">+ Google</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Amazon">+ Amazon</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Microsoft">+ Microsoft</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Stripe">+ Stripe</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Datadog">+ Datadog</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="GitLab">+ GitLab</button>
+            <button type="button" class="ob-chip px-2 py-0.5 rounded-full themed-input hover:border-indigo-500 text-[11px] font-semibold" data-val="Cloudflare">+ Cloudflare</button>
+          </div>
         </div>
 
         <div class="flex items-center justify-between pt-2">

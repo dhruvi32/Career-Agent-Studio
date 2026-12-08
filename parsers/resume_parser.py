@@ -500,7 +500,25 @@ def _extract_pdf_pure_python(raw_bytes: bytes) -> Tuple[str, List[str]]:
     return full_text, warnings
 
 
+def _extract_pdf_uris(raw_bytes: bytes) -> List[str]:
+    """Extracts embedded hyperlink URIs (LinkedIn, GitHub, mailto) from PDF /URI annotations."""
+    uris: List[str] = []
+    seen = set()
+    for match in re.finditer(rb"/URI\s*\(([^)]{4,300})\)", raw_bytes):
+        uri = match.group(1).decode("latin-1", errors="ignore").strip()
+        uri = uri.replace(r"\(", "(").replace(r"\)", ")").replace(r"\\", "\\")
+        low = uri.lower()
+        if any(k in low for k in ("linkedin.com/in/", "github.com/", "mailto:")):
+            if uri not in seen:
+                seen.add(uri)
+                uris.append(uri.replace("mailto:", "") if low.startswith("mailto:") else uri)
+    return uris
+
+
 def _extract_pdf_bytes(raw_bytes: bytes) -> Tuple[str, List[str]]:
+    uris = _extract_pdf_uris(raw_bytes)
+    uri_suffix = ("\n" + " | ".join(uris)) if uris else ""
+
     # 1. Try system pdftotext if available (macOS Homebrew / Linux / Windows Poppler)
     pdftotext = shutil.which("pdftotext")
     if pdftotext:
@@ -518,7 +536,7 @@ def _extract_pdf_bytes(raw_bytes: bytes) -> Tuple[str, List[str]]:
                 if proc.returncode == 0:
                     text = _decode_text_bytes(proc.stdout).strip()
                     if sum(1 for c in text if c.isalnum()) >= 25:
-                        return text, []
+                        return text + uri_suffix, []
             finally:
                 if os.path.exists(tmp_path):
                     os.remove(tmp_path)
@@ -526,7 +544,10 @@ def _extract_pdf_bytes(raw_bytes: bytes) -> Tuple[str, List[str]]:
             pass
 
     # 2. Pure-Python fallback (works everywhere with zero dependencies)
-    return _extract_pdf_pure_python(raw_bytes)
+    text, warnings = _extract_pdf_pure_python(raw_bytes)
+    if text and uri_suffix:
+        text = text + uri_suffix
+    return text, warnings
 
 
 def parse_resume_bytes(raw_bytes: bytes, filename: str = "resume.txt") -> Dict[str, Any]:
@@ -607,16 +628,22 @@ def _split_sections(lines: List[str]) -> Dict[str, List[str]]:
 
 
 def _parse_date_token(token: str) -> Optional[datetime]:
-    tok = token.strip().lower()
-    if tok in ("present", "current", "now", "till date", "today"):
+    tok = token.strip().lower().replace("’", "'")
+    if tok in ("present", "current", "now", "till date", "today", "ongoing"):
         return datetime.now()
-    m_my = re.match(r"([a-z]+)\.?\s+(\d{4})", tok)
+    m_my = re.match(r"([a-z]+)\.?\s+'?(\d{2,4})", tok)
     if m_my and m_my.group(1) in MONTH_MAP:
-        return datetime(int(m_my.group(2)), MONTH_MAP[m_my.group(1)], 1)
-    m_slash = re.match(r"(\d{1,2})/(\d{4})", tok)
+        yr = int(m_my.group(2))
+        if yr < 100:
+            yr += 2000 if yr <= 50 else 1900
+        return datetime(yr, MONTH_MAP[m_my.group(1)], 1)
+    m_slash = re.match(r"(\d{1,2})/(\d{2,4})", tok)
     if m_slash:
         mo = max(1, min(12, int(m_slash.group(1))))
-        return datetime(int(m_slash.group(2)), mo, 1)
+        yr = int(m_slash.group(2))
+        if yr < 100:
+            yr += 2000 if yr <= 50 else 1900
+        return datetime(yr, mo, 1)
     m_yr = re.match(r"^((?:19|20)\d{2})$", tok)
     if m_yr:
         return datetime(int(m_yr.group(1)), 6, 1)
@@ -640,9 +667,9 @@ def _estimate_experience_years(text: str, exp_lines: List[str]) -> float:
 
     # 2. Sum / span date ranges inside experience section
     range_pat = re.compile(
-        r"((?:[A-Za-z]{3,9}\.?\s+\d{4}|\d{1,2}/\d{4}|(?:19|20)\d{2}))"
+        r"((?:[A-Za-z]{3,9}\.?\s+'?\d{2,4}|\d{1,2}/\d{2,4}|(?:19|20)\d{2}))"
         r"\s*(?:-|–|—|to)\s*"
-        r"((?:[A-Za-z]{3,9}\.?\s+\d{4}|\d{1,2}/\d{4}|(?:19|20)\d{2}|Present|Current|Now))",
+        r"((?:[A-Za-z]{3,9}\.?\s+'?\d{2,4}|\d{1,2}/\d{2,4}|(?:19|20)\d{2}|Present|Current|Now|Till\s*Date|Ongoing))",
         re.IGNORECASE,
     )
     search_blob = "\n".join(exp_lines) if exp_lines else text
@@ -845,27 +872,37 @@ def _extract_experience(exp_lines: List[str]) -> List[Dict[str, Any]]:
         return []
 
     date_pat = re.compile(
-        r"((?:[A-Za-z]{3,9}\.?\s+\d{4}|\d{1,2}/\d{4}|(?:19|20)\d{2})\s*(?:-|–|—|to)\s*"
-        r"(?:[A-Za-z]{3,9}\.?\s+\d{4}|\d{1,2}/\d{4}|(?:19|20)\d{2}|Present|Current|Now))",
+        r"((?:[A-Za-z]{3,9}\.?\s+'?\d{2,4}|\d{1,2}/\d{2,4}|(?:19|20)\d{2})\s*(?:-|–|—|to)\s*"
+        r"(?:[A-Za-z]{3,9}\.?\s+'?\d{2,4}|\d{1,2}/\d{2,4}|(?:19|20)\d{2}|Present|Current|Now|Till\s*Date|Ongoing))",
         re.IGNORECASE,
     )
 
     experiences: List[Dict[str, Any]] = []
     current_entry: Optional[Dict[str, Any]] = None
+    pending_header: str = ""
+
+    def _split_company_location(text_line: str) -> Tuple[str, str]:
+        # Handle wide-space separated columns from PDF layout (e.g. "Acme Corp    London, UK")
+        cols = [c.strip() for c in re.split(r"\s{3,}", text_line) if c.strip()]
+        if len(cols) >= 2:
+            return cols[0], cols[1]
+        return text_line.strip(), ""
 
     for line in exp_lines:
-        is_bullet = line.startswith(("•", "-", "*", "–", "▪"))
-        clean = re.sub(r"^[•\-*–▪\s]+", "", line).strip()
+        is_bullet = line.startswith(("•", "-", "*", "–", "▪", "◦", "●"))
+        clean = re.sub(r"^[•\-*–▪◦●\s]+", "", line).strip()
         if not clean:
             continue
 
         date_m = date_pat.search(clean)
-        if not is_bullet and (date_m or "|" in clean or "—" in clean or " at " in clean.lower()) and len(clean) < 130:
+        has_sep = "|" in clean or "—" in clean or " at " in clean.lower()
+        if not is_bullet and (date_m or has_sep) and len(clean) < 140:
             period_str = date_m.group(1).strip() if date_m else ""
             header_body = clean.replace(date_m.group(0), "").strip(" |,—–-()") if date_m else clean
 
             role_title = ""
             company = ""
+            location = ""
             if " at " in header_body.lower():
                 parts = re.split(r"\s+at\s+", header_body, maxsplit=1, flags=re.IGNORECASE)
                 role_title, company = parts[0].strip(), parts[1].strip()
@@ -888,11 +925,16 @@ def _extract_experience(exp_lines: List[str]) -> List[Dict[str, Any]]:
                 else:
                     role_title = header_body
             else:
-                # Could be a standalone company line followed by role line, or vice-versa
-                if current_entry and not current_entry["roles"][0]["title"] and not current_entry["company"]:
-                    current_entry["company"] = header_body
-                    continue
                 role_title = header_body
+
+            # Pair with a pending 2-line header (e.g. Line 1: "Company   City", Line 2: "Role   Dates")
+            if pending_header and not company:
+                p_comp, p_loc = _split_company_location(pending_header)
+                company = p_comp
+                location = p_loc
+                pending_header = ""
+            elif pending_header and company:
+                pending_header = ""
 
             if current_entry and not company and current_entry["company"]:
                 # Another role at the same company
@@ -904,7 +946,7 @@ def _extract_experience(exp_lines: List[str]) -> List[Dict[str, Any]]:
             else:
                 current_entry = {
                     "company": company or "Previous Employer",
-                    "location": "",
+                    "location": location,
                     "period": period_str,
                     "roles": [
                         {
@@ -915,7 +957,24 @@ def _extract_experience(exp_lines: List[str]) -> List[Dict[str, Any]]:
                     ],
                 }
                 experiences.append(current_entry)
+        elif not is_bullet and len(clean) <= 85 and not clean.endswith(".") and not pending_header:
+            # Likely the first line of a 2-line experience header (e.g., "Acme Corp   Bengaluru, India")
+            pending_header = clean
         else:
+            if pending_header:
+                # Pending line wasn't followed by a dated role; treat it as a standalone role/company header if no entry yet
+                if current_entry is None:
+                    p_comp, p_loc = _split_company_location(pending_header)
+                    current_entry = {
+                        "company": p_comp,
+                        "location": p_loc,
+                        "period": "",
+                        "roles": [{"title": "Experience Highlights", "period": "", "bullets": []}],
+                    }
+                    experiences.append(current_entry)
+                else:
+                    current_entry["roles"][-1]["bullets"].append(pending_header)
+                pending_header = ""
             if current_entry is None:
                 current_entry = {
                     "company": "",
@@ -944,15 +1003,11 @@ def extract_profile_from_text(text: str) -> Dict[str, Any]:
     phone_m = re.search(r"(?:\+?\d{1,3}[\s\-.]?)?(?:\(?\d{2,5}\)?[\s\-.]?)\d{3,5}[\s\-.]?\d{3,5}", text)
     phone = phone_m.group(0).strip() if phone_m and len(re.sub(r"\D", "", phone_m.group(0))) >= 8 else ""
 
-    linkedin_m = re.search(r"(?:https?://)?(?:www\.)?linkedin\.com/in/[A-Za-z0-9\-_%]+", text, re.IGNORECASE)
-    linkedin_url = linkedin_m.group(0) if linkedin_m else ""
-    if linkedin_url and not linkedin_url.startswith("http"):
-        linkedin_url = "https://" + linkedin_url
+    linkedin_m = re.search(r"(?:https?://)?(?:[a-z0-9\-]+\.)?linkedin\.com\s*/\s*in\s*/\s*([A-Za-z0-9._\-]+)", text, re.IGNORECASE)
+    linkedin_url = f"https://linkedin.com/in/{linkedin_m.group(1).rstrip('/')}" if linkedin_m else ""
 
-    github_m = re.search(r"(?:https?://)?(?:www\.)?github\.com/[A-Za-z0-9\-_]+", text, re.IGNORECASE)
-    github_url = github_m.group(0) if github_m else ""
-    if github_url and not github_url.startswith("http"):
-        github_url = "https://" + github_url
+    github_m = re.search(r"(?:https?://)?(?:www\.)?github\.com\s*/\s*([A-Za-z0-9._\-]+)", text, re.IGNORECASE)
+    github_url = f"https://github.com/{github_m.group(1).rstrip('/')}" if github_m else ""
 
     # Name: check first 5 header lines for a plausible name
     name = ""
@@ -969,12 +1024,17 @@ def extract_profile_from_text(text: str) -> Dict[str, Any]:
             name = cleaned
             break
 
-    # Location heuristic from header lines (e.g. "Austin, TX" or "Bengaluru, India" or "London, UK")
+    # Location heuristic from header lines (e.g. "Austin, TX", "Pune, India", "Ahmedabad, Gujarat")
     location = ""
-    header_blob = "\n".join(sections.get("header", [])[:8])
-    loc_m = re.search(r"\b([A-Z][A-Za-z ]{1,22},\s*(?:[A-Z]{2}|India|USA|UK|Canada|Germany|Singapore|Australia|Remote))\b", header_blob)
+    header_blob = "\n".join(lines[:12])
+    loc_m = re.search(
+        r"\b([A-Z][A-Za-z .]{1,22},\s*(?:[A-Z]{2}|[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?))\b",
+        header_blob,
+    )
     if loc_m:
-        location = loc_m.group(1).strip()
+        cand = loc_m.group(1).strip()
+        if not any(w in cand.lower() for w in ("university", "college", "institute", "engineer", "analyst", "developer")):
+            location = cand
 
     skills = _extract_skills(text, sections.get("skills", []))
     certifications = _extract_certifications(text, sections.get("certifications", []))
