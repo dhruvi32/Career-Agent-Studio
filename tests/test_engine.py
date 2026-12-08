@@ -29,8 +29,8 @@ def _sample_profile():
             "email": "morgan@example.com",
             "phone": "+44-7700-900123",
             "location": "London, UK",
-            "linkedin_url": "https://linkedin.com/in/morgan-patel",
-            "github_url": "https://github.com/morganp",
+            "linkedin_url": "https://linkedin.com/in/example-user-test",
+            "github_url": "https://github.com/example-user-test",
             "education": [
                 {
                     "degree": "M.Sc. Computer Science",

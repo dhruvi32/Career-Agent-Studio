@@ -17,7 +17,7 @@ from parsers.resume_parser import extract_profile_from_text, parse_resume_bytes
 
 SAMPLE_RESUME_TEXT = """Jordan Rivera
 Austin, TX | jordan.rivera@example.com | +1-512-555-0144
-linkedin.com/in/jordan-rivera | github.com/jordanrivera
+linkedin.com/in/example-profile-test | github.com/example-profile-test
 
 Summary
 Senior Full Stack Engineer with 5+ years of experience building cloud-native web applications and APIs.
@@ -119,8 +119,8 @@ class TestResumeParser(unittest.TestCase):
         self.assertEqual(ext["email"], "jordan.rivera@example.com")
         self.assertIn("512-555-0144", ext["phone"])
         self.assertEqual(ext["location"], "Austin, TX")
-        self.assertEqual(ext["linkedin_url"], "https://linkedin.com/in/jordan-rivera")
-        self.assertEqual(ext["github_url"], "https://github.com/jordanrivera")
+        self.assertEqual(ext["linkedin_url"], "https://linkedin.com/in/example-profile-test")
+        self.assertEqual(ext["github_url"], "https://github.com/example-profile-test")
         self.assertGreaterEqual(ext["total_experience_years"], 5.0)
         self.assertIn("Python", ext["skills"])
         self.assertIn("Kubernetes", ext["skills"])

@@ -29,8 +29,8 @@ SYNTHETIC_PROFILE = {
         "email": "taylor@example.org",
         "phone": "+44-20-7946-0958",
         "location": "London, UK",
-        "linkedin_url": "https://linkedin.com/in/taylormorgan",
-        "github_url": "https://github.com/taylorm",
+        "linkedin_url": "https://linkedin.com/in/example-candidate",
+        "github_url": "https://github.com/example-candidate",
         "education": [
             {
                 "degree": "M.S. Software Engineering",
