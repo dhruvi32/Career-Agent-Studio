@@ -37,16 +37,17 @@ from resume.generator import ResumeGenerator
 from scrapers.aggregator import JobAggregator
 from scrapers.base import JobListing
 
-CONFIG_DIR = os.path.join(BASE_DIR, "config")
+RUNTIME_BASE = os.path.abspath(os.environ.get("CAREER_AGENT_HOME") or BASE_DIR)
+CONFIG_DIR = os.path.join(RUNTIME_BASE, "config")
 CRITERIA_FILE = os.path.join(CONFIG_DIR, "criteria.json")
-CRITERIA_TEMPLATE_FILE = os.path.join(CONFIG_DIR, "criteria_template.json")
+CRITERIA_TEMPLATE_FILE = os.path.join(BASE_DIR, "config", "criteria_template.json")
 PROFILE_FILE = os.path.join(CONFIG_DIR, "profile.json")
-PROFILE_TEMPLATE_FILE = os.path.join(CONFIG_DIR, "profile_template.json")
-OUTPUT_DIR = os.path.join(BASE_DIR, "output")
+PROFILE_TEMPLATE_FILE = os.path.join(BASE_DIR, "config", "profile_template.json")
+OUTPUT_DIR = os.path.join(RUNTIME_BASE, "output")
 PREP_DIR = os.path.join(OUTPUT_DIR, "prep")
 TEMPLATES_DIR = os.path.join(BASE_DIR, "resume", "templates")
 UI_DIR = os.path.join(BASE_DIR, "ui")
-PID_FILE = os.path.join(BASE_DIR, "data", "server.pid")
+PID_FILE = os.path.join(RUNTIME_BASE, "data", "server.pid")
 
 MAX_RESUME_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 

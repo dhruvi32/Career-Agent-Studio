@@ -19,21 +19,48 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "Staging ${APP_NAME}..."
+echo "Staging standalone ${APP_NAME}..."
 cp -R "${APP_SRC}" "${STAGE_DIR}/${APP_NAME}"
+STUDIO_DEST="${STAGE_DIR}/${APP_NAME}/Contents/Resources/studio"
+mkdir -p "${STUDIO_DEST}"
+
+for item in launch_app.py server.py quickstart.py runner.py tracker.py \
+            alumni config data linkedin matcher parsers prep resume scrapers ui; do
+    if [[ -e "${SCRIPT_DIR}/${item}" ]]; then
+        rsync -a \
+            --exclude='__pycache__' \
+            --exclude='*.pyc' \
+            --exclude='.DS_Store' \
+            --exclude='profile.json' \
+            --exclude='criteria.json' \
+            --exclude='*.db' \
+            --exclude='*.csv' \
+            --exclude='*.log' \
+            --exclude='*.pid' \
+            --exclude='applications.json' \
+            "${SCRIPT_DIR}/${item}" "${STUDIO_DEST}/"
+    fi
+done
+
+if command -v codesign >/dev/null 2>&1; then
+    codesign --force --deep --sign - "${STAGE_DIR}/${APP_NAME}" >/dev/null 2>&1 || true
+fi
+
 ln -s /Applications "${STAGE_DIR}/Applications"
 
 cat > "${STAGE_DIR}/Install Instructions.txt" <<'EOF'
-Career Agent Studio — macOS Installation
-========================================
+Career Agent Studio — Standalone macOS Installation
+===================================================
 
 1. Drag "Career Agent Studio" onto the "Applications" folder in this window.
+   (Everything needed to run the app is bundled inside — no separate repo download required!)
 2. Open Launchpad or /Applications and launch "Career Agent Studio".
-   - If macOS shows an unidentified developer warning the first time:
-     Right-click (Control-click) "Career Agent Studio" -> Open -> Open.
-3. On first launch from /Applications, if prompted, select the downloaded
-   Career Agent Studio folder (containing launch_app.py) so the app knows
-   where your local workspace lives.
+   - Requires Python 3.9+ (included via Xcode Command Line Tools or python.org).
+   - If macOS shows "Career Agent Studio Not Opened":
+     Click "Done", then open System Settings -> Privacy & Security -> "Open Anyway"
+     (or run: xattr -cr "/Applications/Career Agent Studio.app" in Terminal).
+3. Your profile, preferences, and job vault are stored safely in:
+   ~/Library/Application Support/Career Agent Studio/
 EOF
 
 rm -f "${DMG_OUT}"

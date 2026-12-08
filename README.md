@@ -54,8 +54,8 @@ Works for **any profession, industry, experience level, location, and salary cur
 
 ### 🍎 macOS
 1. Double-click **`Career Agent Studio.app`** or **`Start_Career_Agent.command`** in Finder (or run `python3 launch_app.py open` in Terminal).
-   - *(If macOS shows a security notice on first launch, **Right-click → Open → Open** once.)*
-2. *(Optional)* Build and install via a **"Drag to Applications"** `.dmg` disk image (`~1.1 MB`):
+   - *(If macOS shows `"Career Agent Studio" Not Opened`: click **Done**, then go to **System Settings → Privacy & Security → Open Anyway**, or run `xattr -cr "Career Agent Studio.app"` in Terminal.)*
+2. *(Optional)* Build a **standalone "Drag to Applications"** `.dmg` installer (bundles the app so no separate repo folder is needed; stores user data in `~/Library/Application Support/Career Agent Studio`):
    ```bash
    ./build_mac_dmg.sh
    ```

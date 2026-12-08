@@ -18,8 +18,9 @@ import webbrowser
 
 PORT_DEFAULT = 8765
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+RUNTIME_BASE = os.path.abspath(os.environ.get("CAREER_AGENT_HOME") or BASE_DIR)
 SERVER_SCRIPT = os.path.join(BASE_DIR, "server.py")
-DATA_DIR = os.path.join(BASE_DIR, "data")
+DATA_DIR = os.path.join(RUNTIME_BASE, "data")
 PID_FILE = os.path.join(DATA_DIR, "server.pid")
 STDOUT_LOG = os.path.join(DATA_DIR, "server.log")
 STDERR_LOG = os.path.join(DATA_DIR, "server_error.log")

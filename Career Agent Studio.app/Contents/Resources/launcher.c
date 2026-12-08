@@ -116,14 +116,28 @@ int main(int argc, char *argv[]) {
 
     // Walk up 3 directories: .../Career Agent Studio.app/Contents/MacOS/launcher -> parent
     char tmp1[PATH_MAX], tmp2[PATH_MAX], tmp3[PATH_MAX], bundle_parent[PATH_MAX];
-    snprintf(tmp1, sizeof(tmp1), "%s", dirname(resolved_exe));
-    snprintf(tmp2, sizeof(tmp2), "%s", dirname(tmp1));
+    char macos_dir[PATH_MAX], contents_dir[PATH_MAX];
+    snprintf(macos_dir, sizeof(macos_dir), "%s", dirname(resolved_exe));
+    snprintf(tmp1, sizeof(tmp1), "%s", macos_dir);
+    snprintf(contents_dir, sizeof(contents_dir), "%s", dirname(tmp1));
+    snprintf(tmp2, sizeof(tmp2), "%s", contents_dir);
     snprintf(tmp3, sizeof(tmp3), "%s", dirname(tmp2));
     snprintf(bundle_parent, sizeof(bundle_parent), "%s", dirname(tmp3));
 
     char repo_dir[PATH_MAX] = {0};
     char launch_py[PATH_MAX] = {0};
-    if (!resolve_repo_dir(bundle_parent, repo_dir, sizeof(repo_dir), launch_py, sizeof(launch_py))) {
+    char bundled_studio[PATH_MAX] = {0};
+    snprintf(bundled_studio, sizeof(bundled_studio), "%s/Resources/studio", contents_dir);
+
+    if (has_studio_files(bundled_studio, launch_py, sizeof(launch_py))) {
+        snprintf(repo_dir, sizeof(repo_dir), "%s", bundled_studio);
+        const char *home = getenv("HOME");
+        if (home && home[0] != '\0' && !getenv("CAREER_AGENT_HOME")) {
+            char app_support[PATH_MAX];
+            snprintf(app_support, sizeof(app_support), "%s/Library/Application Support/Career Agent Studio", home);
+            setenv("CAREER_AGENT_HOME", app_support, 1);
+        }
+    } else if (!resolve_repo_dir(bundle_parent, repo_dir, sizeof(repo_dir), launch_py, sizeof(launch_py))) {
         system("osascript -e 'display alert \"Career Agent Studio Folder Not Found\" "
                "message \"Please select the Career Agent Studio folder containing launch_app.py and server.py.\" as critical' 2>/dev/null");
         return 1;

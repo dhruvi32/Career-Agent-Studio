@@ -12,7 +12,8 @@ from datetime import datetime
 from typing import Dict, List, Optional
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA_DIR = os.path.join(BASE_DIR, "data")
+RUNTIME_BASE = os.path.abspath(os.environ.get("CAREER_AGENT_HOME") or BASE_DIR)
+DATA_DIR = os.path.join(RUNTIME_BASE, "data")
 DB_PATH = os.path.join(DATA_DIR, "career_vault.db")
 JSON_PATH = os.path.join(DATA_DIR, "applications.json")
 CSV_PATH = os.path.join(DATA_DIR, "applications.csv")
