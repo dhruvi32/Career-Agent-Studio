@@ -129,10 +129,12 @@ MOUNT_INFO="$(hdiutil attach -readwrite -noverify -noautoopen "${TMP_DMG}")"
 MOUNT_POINT="$(echo "${MOUNT_INFO}" | awk -F'\t' '/\/Volumes\//{print $NF; exit}')"
 
 if [[ -n "${MOUNT_POINT}" ]]; then
-    echo "Styling Finder window..."
+    DISK_NAME="$(basename "${MOUNT_POINT}")"
+    BG_POSIX="${MOUNT_POINT}/.background/background.png"
+    echo "Styling Finder window on ${DISK_NAME}..."
     osascript <<APPLESCRIPT
 tell application "Finder"
-    tell disk "${VOL_NAME}"
+    tell disk "${DISK_NAME}"
         open
         set current view of container window to icon view
         set toolbar visible of container window to false
@@ -141,16 +143,22 @@ tell application "Finder"
         set viewOptions to the icon view options of container window
         set arrangement of viewOptions to not arranged
         set icon size of viewOptions to 128
-        set background picture of viewOptions to file ".background:background.png"
         set position of item "${APP_NAME}" of container window to {155, 170}
         set position of item "Applications" of container window to {445, 170}
+        try
+            set background picture of viewOptions to POSIX file "${BG_POSIX}"
+        end try
+        update without registering applications
+        delay 2
         close
         open
-        update without registering applications
         delay 2
     end tell
 end tell
 APPLESCRIPT
+    if command -v bless >/dev/null 2>&1; then
+        bless --folder "${MOUNT_POINT}" --openfolder "${MOUNT_POINT}" >/dev/null 2>&1 || true
+    fi
     sync
     hdiutil detach "${MOUNT_POINT}" -quiet || hdiutil detach "${MOUNT_POINT}" -force -quiet
     MOUNT_POINT=""
