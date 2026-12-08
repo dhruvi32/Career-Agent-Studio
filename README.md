@@ -37,8 +37,9 @@ Works for **any profession, industry, experience level, location, and salary cur
 ## 💻 Quick Start (macOS & Windows)
 
 ### 📥 How to Download
-- **Option A — Download ZIP**: Click **Code → Download ZIP** on GitHub and extract the folder anywhere (e.g., `Documents` or `Desktop`).
-- **Option B — Clone with Git**:
+- **Option A — macOS Installer (`.dmg`, Recommended for Mac)**: [Download Career-Agent-Studio-Mac.dmg](https://github.com/dhruvi32/Career-Agent-Studio/releases/latest/download/Career-Agent-Studio-Mac.dmg) (or visit [Releases](https://github.com/dhruvi32/Career-Agent-Studio/releases/latest)).
+- **Option B — Download ZIP (Windows & macOS)**: Click **Code → Download ZIP** on GitHub and extract the folder anywhere (e.g., `Documents` or `Desktop`).
+- **Option C — Clone with Git**:
   ```bash
   git clone https://github.com/dhruvi32/Career-Agent-Studio.git
   cd Career-Agent-Studio
@@ -53,13 +54,12 @@ Works for **any profession, industry, experience level, location, and salary cur
 - **Browser**: **Google Chrome or Microsoft Edge** recommended for standalone Desktop App Window mode (any modern browser works).
 
 ### 🍎 macOS
-1. Double-click **`Career Agent Studio.app`** or **`Start_Career_Agent.command`** in Finder (or run `python3 launch_app.py open` in Terminal).
-   - *(If macOS shows `"Career Agent Studio" Not Opened`: click **Done**, then go to **System Settings → Privacy & Security → Open Anyway**, or run `xattr -cr "Career Agent Studio.app"` in Terminal.)*
-2. *(Optional)* Build a **standalone "Drag to Applications"** `.dmg` installer (bundles the app so no separate repo folder is needed; stores user data in `~/Library/Application Support/Career Agent Studio`):
-   ```bash
-   ./build_mac_dmg.sh
-   ```
-   Open `Career-Agent-Studio-Mac.dmg` and drag **Career Agent Studio** onto **Applications**.
+1. **Using the `.dmg` Installer (Recommended)**:
+   - [Download Career-Agent-Studio-Mac.dmg](https://github.com/dhruvi32/Career-Agent-Studio/releases/latest/download/Career-Agent-Studio-Mac.dmg), open it, and drag **Career Agent Studio** onto **Applications**.
+   - Launch **Career Agent Studio** from **Applications** or **Launchpad**.
+   - *(If macOS shows `"Career Agent Studio" Not Opened`: click **Done**, then go to **System Settings → Privacy & Security → Open Anyway**, or run `xattr -cr "/Applications/Career Agent Studio.app"` in Terminal.)*
+2. **Or from the downloaded ZIP / cloned folder**:
+   - Double-click **`Start_Career_Agent.command`** or **`Career Agent Studio.app`** in Finder (or run `python3 launch_app.py open` in Terminal).
 3. Complete the one-time onboarding wizard in the app window and click **Save & Scan Live Jobs**.
 
 ### 🪟 Windows (10 / 11)
