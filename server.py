@@ -51,7 +51,7 @@ TEMPLATES_DIR = os.path.join(BASE_DIR, "resume", "templates")
 UI_DIR = os.path.join(BASE_DIR, "ui")
 PID_FILE = os.path.join(RUNTIME_BASE, "data", "server.pid")
 
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.0.1"
 GITHUB_REPO = "dhruvi32/Career-Agent-Studio"
 MAX_RESUME_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
