@@ -10,6 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import platform
+import re
+import subprocess
 import sys
 import threading
 import urllib.parse
@@ -49,10 +51,60 @@ TEMPLATES_DIR = os.path.join(BASE_DIR, "resume", "templates")
 UI_DIR = os.path.join(BASE_DIR, "ui")
 PID_FILE = os.path.join(RUNTIME_BASE, "data", "server.pid")
 
+APP_VERSION = "2.0.0"
+GITHUB_REPO = "dhruvi32/Career-Agent-Studio"
 MAX_RESUME_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
 _scan_lock = threading.RLock()
 _scan_status = {"running": False, "last_scan": None, "last_result": None}
+_version_cache: Dict[str, Any] = {"ts": 0.0, "payload": None}
+
+
+def _parse_semver(version_str: str) -> tuple:
+    nums = [int(x) for x in re.findall(r"\d+", str(version_str or ""))[:4]]
+    return tuple(nums) if nums else (0,)
+
+
+def _get_version_info() -> Dict[str, Any]:
+    import time as _time
+    import urllib.request as _urlreq
+
+    now = _time.time()
+    cached = _version_cache.get("payload")
+    if cached and (now - float(_version_cache.get("ts", 0.0))) < 1800:
+        return cached
+
+    is_git_repo = os.path.isdir(os.path.join(BASE_DIR, ".git"))
+    payload: Dict[str, Any] = {
+        "current_version": APP_VERSION,
+        "latest_version": APP_VERSION,
+        "update_available": False,
+        "is_git_repo": is_git_repo,
+        "platform": platform.system(),
+        "release_url": f"https://github.com/{GITHUB_REPO}/releases/latest",
+        "dmg_url": f"https://github.com/{GITHUB_REPO}/releases/latest/download/Career-Agent-Studio-Mac.dmg",
+        "zip_url": f"https://github.com/{GITHUB_REPO}/archive/refs/heads/main.zip",
+        "release_notes": "",
+    }
+    try:
+        req = _urlreq.Request(
+            f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
+            headers={"User-Agent": "Career-Agent-Studio", "Accept": "application/vnd.github+json"},
+        )
+        with _urlreq.urlopen(req, timeout=2.5) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        tag = str(data.get("tag_name") or "").lstrip("vV").strip()
+        if tag:
+            payload["latest_version"] = tag
+            payload["update_available"] = _parse_semver(tag) > _parse_semver(APP_VERSION)
+            payload["release_url"] = data.get("html_url") or payload["release_url"]
+            payload["release_notes"] = str(data.get("body") or "")[:300]
+    except Exception:
+        pass
+
+    _version_cache["ts"] = now
+    _version_cache["payload"] = payload
+    return payload
 
 
 def configure_runtime_dirs(config_dir: str, data_dir: str, output_dir: str) -> None:
@@ -402,10 +454,14 @@ class CareerAPIRequestHandler(BaseHTTPRequestHandler):
             return self._send_json({
                 "status": "ok",
                 "app": "Career Agent Studio",
+                "version": APP_VERSION,
                 "platform": platform.system(),
                 "pid": os.getpid(),
                 "onboarding_complete": is_onboarding_complete(),
             })
+
+        elif path == "/api/version":
+            return self._send_json(_get_version_info())
 
         elif path == "/api/onboarding":
             complete = is_onboarding_complete()
@@ -581,6 +637,36 @@ class CareerAPIRequestHandler(BaseHTTPRequestHandler):
                     return self._send_json({"success": False, "error": "Candidate name cannot be empty."}, 400)
                 _atomic_write_json(PROFILE_FILE, updated)
                 return self._send_json({"success": True, "profile": updated, "message": "Profile updated."})
+            except Exception as e:
+                return self._send_json({"success": False, "error": str(e)}, 500)
+
+        elif path == "/api/update/git-pull":
+            if not os.path.isdir(os.path.join(BASE_DIR, ".git")):
+                return self._send_json({"success": False, "error": "Not a git installation."}, 400)
+            try:
+                proc = subprocess.run(
+                    ["git", "pull", "--ff-only"],
+                    cwd=BASE_DIR,
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                )
+                if proc.returncode != 0:
+                    return self._send_json({"success": False, "error": proc.stderr.strip() or "git pull failed"}, 500)
+                _version_cache["ts"] = 0.0
+                _version_cache["payload"] = None
+
+                def _delayed_restart():
+                    import time as _time
+                    _time.sleep(0.5)
+                    os.execv(sys.executable, [sys.executable] + sys.argv)
+
+                threading.Thread(target=_delayed_restart, daemon=True).start()
+                return self._send_json({
+                    "success": True,
+                    "message": proc.stdout.strip() or "Updated! Restarting server...",
+                    "restart_required": True,
+                })
             except Exception as e:
                 return self._send_json({"success": False, "error": str(e)}, 500)
 

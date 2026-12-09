@@ -92,6 +92,23 @@
   <!-- Main Workspace -->
   <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6">
 
+    <!-- In-App Update Notification Banner (shown only when a newer GitHub Release exists) -->
+    <div id="updateBanner" class="hidden themed-card rounded-2xl px-4 py-3 border-indigo-500/40 bg-indigo-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-2.5">
+        <span class="text-base">🚀</span>
+        <div>
+          <span class="font-extrabold text-t-primary" id="updateBannerTitle">New update available!</span>
+          <span class="text-t-secondary ml-1" id="updateBannerSub"></span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnUpdateGitNow" type="button" class="hidden px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg">⚡ Update &amp; Restart</button>
+        <a id="linkUpdateDownload" href="#" target="_blank" rel="noopener" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg">⬇️ Download Update</a>
+        <a id="linkUpdateNotes" href="#" target="_blank" rel="noopener" class="px-3 py-1.5 themed-input font-semibold rounded-lg">Release Notes</a>
+        <button id="btnDismissUpdate" type="button" class="px-2 py-1 text-t-muted hover:text-t-primary font-bold">✕</button>
+      </div>
+    </div>
+
     <!-- Hero Spotlight Banner -->
     <section class="hero-spotlight rounded-2xl p-5 sm:p-6 text-white">
       <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">

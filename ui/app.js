@@ -1609,6 +1609,69 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Non-blocking in-app update check against GitHub Releases
+  async function checkForUpdates() {
+    try {
+      const res = await fetch("/api/version");
+      if (!res.ok) return;
+      const info = await res.json();
+      if (!info.update_available) return;
+
+      const dismissedVer = localStorage.getItem("dismissedUpdateVersion");
+      if (dismissedVer === info.latest_version) return;
+
+      const banner = document.getElementById("updateBanner");
+      const title = document.getElementById("updateBannerTitle");
+      const sub = document.getElementById("updateBannerSub");
+      const btnGit = document.getElementById("btnUpdateGitNow");
+      const linkDl = document.getElementById("linkUpdateDownload");
+      const linkNotes = document.getElementById("linkUpdateNotes");
+      const btnDismiss = document.getElementById("btnDismissUpdate");
+      if (!banner) return;
+
+      title.textContent = `Update Available: v${info.latest_version}`;
+      sub.textContent = `(You are on v${info.current_version} — your local data stays untouched)`;
+      linkNotes.href = info.release_url;
+      const isMac = (info.platform || "").toLowerCase() === "darwin" || navigator.platform.toLowerCase().includes("mac");
+      linkDl.href = isMac ? info.dmg_url : info.zip_url;
+      linkDl.textContent = isMac ? "⬇️ Download .dmg" : "⬇️ Download .zip";
+
+      if (info.is_git_repo && btnGit) {
+        btnGit.classList.remove("hidden");
+        btnGit.onclick = async () => {
+          btnGit.disabled = true;
+          btnGit.textContent = "Updating...";
+          try {
+            const upRes = await fetch("/api/update/git-pull", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+            const upData = await upRes.json();
+            if (upData.success) {
+              showToast("Updated! Restarting Career Agent Studio...", "success");
+              setTimeout(() => window.location.reload(), 2000);
+            } else {
+              showToast(upData.error || "Update failed", "error");
+              btnGit.disabled = false;
+              btnGit.textContent = "⚡ Update & Restart";
+            }
+          } catch (err) {
+            showToast(`Update error: ${err.message}`, "error");
+            btnGit.disabled = false;
+            btnGit.textContent = "⚡ Update & Restart";
+          }
+        };
+      }
+
+      if (btnDismiss) {
+        btnDismiss.onclick = () => {
+          localStorage.setItem("dismissedUpdateVersion", info.latest_version);
+          banner.classList.add("hidden");
+        };
+      }
+      banner.classList.remove("hidden");
+    } catch (_) {
+      // Offline or unreachable — stay silent
+    }
+  }
+
   // Initial Load: check onboarding status first!
   async function initApp() {
     const settingsRes = await loadSettings();
@@ -1621,6 +1684,7 @@ document.addEventListener("DOMContentLoaded", () => {
       btnCloseOnboarding.classList.remove("hidden");
     }
     await Promise.all([fetchStats(), fetchJobs(true), fetchApplications(true)]);
+    checkForUpdates();
   }
 
   initApp();

@@ -392,6 +392,18 @@ class TestCrossPlatformPackaging(unittest.TestCase):
         ):
             self.assertTrue(os.path.exists(os.path.join(BASE_DIR, fname)), f"Missing {fname}")
 
+    def test_version_semver_and_update_banner_elements(self):
+        self.assertEqual(server._parse_semver("v2.1.0"), (2, 1, 0))
+        self.assertTrue(server._parse_semver("v2.1.0") > server._parse_semver(server.APP_VERSION))
+        info = server._get_version_info()
+        self.assertEqual(info["current_version"], server.APP_VERSION)
+        self.assertIn("dmg_url", info)
+        self.assertIn("zip_url", info)
+        with open(os.path.join(BASE_DIR, "ui", "index.html"), "r", encoding="utf-8") as fh:
+            html_txt = fh.read()
+        self.assertIn("updateBanner", html_txt)
+        self.assertIn("btnUpdateGitNow", html_txt)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -68,6 +68,11 @@ Works for **any profession, industry, experience level, location, and salary cur
 3. *(Optional)* Double-click **`Setup_Windows_AutoStart.bat`** if you want the local web server to start automatically on Windows login.
 4. Complete the one-time onboarding wizard and start scanning!
 
+### 🔄 Updating Career Agent Studio
+- When a new release is published, an **Update Available** banner appears automatically inside the app:
+  - **`git clone` users**: Click **⚡ Update & Restart** in the banner (or run `git pull`).
+  - **`.dmg` / ZIP users**: Click **⬇️ Download .dmg / .zip** in the banner and replace the app—your saved profile, preferences, and job vault stay untouched.
+
 ---
 
 ## 🛠️ CLI Commands
