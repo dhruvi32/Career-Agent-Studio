@@ -8,6 +8,7 @@ import urllib.request
 from html.parser import HTMLParser
 from typing import List
 from .base import JobListing
+from .date_utils import parse_posted_date
 
 
 class LinkedInHTMLParser(HTMLParser):
@@ -33,7 +34,7 @@ class LinkedInHTMLParser(HTMLParser):
         elif tag == "span" and "job-search-card__location" in attr_dict.get("class", ""):
             self.capture_text = "location"
         elif tag == "time" and "job-search-card__listdate" in attr_dict.get("class", ""):
-            self.current_job["posted_date"] = attr_dict.get("datetime", "Recently")
+            self.current_job["posted_datetime"] = attr_dict.get("datetime", "")
             self.capture_text = "posted_date"
         elif tag == "a" and "base-card__full-link" in attr_dict.get("class", ""):
             raw_url = attr_dict.get("href", "")
@@ -86,36 +87,25 @@ class LinkedInScraper:
                 parser = LinkedInHTMLParser()
                 parser.feed(html_text)
                 for item in parser.jobs[:limit]:
+                    job_url = item.get("url", "")
+                    if not job_url or "/jobs/search" in job_url:
+                        continue
                     job_id = item.get("job_id") or f"LI-{JobListing.generate_id(item.get('company', ''), item.get('title', ''), item.get('location', ''))[:8].upper()}"
+                    raw_dt = item.get("posted_datetime") or item.get("posted_date", "Today")
+                    p_date, p_at = parse_posted_date(raw_dt)
                     results.append(JobListing(
                         id=job_id,
                         title=item.get("title", ""),
                         company=item.get("company", ""),
                         location=item.get("location", location),
-                        url=item.get("url", "https://www.linkedin.com/jobs"),
+                        url=job_url,
                         source="LinkedIn",
-                        posted_date=item.get("posted_date", "Today"),
+                        posted_date=p_date,
+                        posted_at=p_at,
                         salary_range="Not Disclosed",
                         description=f"{item.get('title', '')} at {item.get('company', '')} ({item.get('location', location)}).",
                     ))
         except Exception:
             pass
 
-        if not results:
-            # Direct 1-click pre-filtered LinkedIn Live Search link when guest endpoint is rate-limited or offline
-            safe_query = urllib.parse.quote_plus(keywords)
-            safe_loc = urllib.parse.quote_plus(location)
-            live_url = f"https://www.linkedin.com/jobs/search/?keywords={safe_query}&location={safe_loc}&f_TPR=r86400"
-            job_id = f"LI-LIVE-{JobListing.generate_id('LinkedIn', keywords, location)[:8].upper()}"
-            results.append(JobListing(
-                id=job_id,
-                title=f"{keywords} (Live Postings in Past 24h)",
-                company="LinkedIn Live Search",
-                location=location,
-                url=live_url,
-                source="LinkedIn 1-Click Live Search",
-                posted_date="Today (Last 24h)",
-                salary_range="See Listing",
-                description=f"Direct live search for {keywords} openings in {location} posted in the past 24 hours.",
-            ))
         return results

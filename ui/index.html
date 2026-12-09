@@ -99,6 +99,7 @@
         <div>
           <span class="font-extrabold text-t-primary" id="updateBannerTitle">New update available!</span>
           <span class="text-t-secondary ml-1" id="updateBannerSub"></span>
+          <p id="updateBannerNotes" class="hidden text-[11px] text-t-secondary mt-0.5 line-clamp-2"></p>
         </div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
@@ -177,7 +178,7 @@
 
     <!-- VIEW 1: FRESH DISCOVERED JOBS -->
     <section id="viewNewJobs" class="space-y-6">
-      <div class="glass-panel rounded-2xl p-4 flex flex-col lg:flex-row items-center justify-between gap-4">
+      <div class="glass-panel rounded-2xl p-4 flex flex-col lg:flex-row items-center justify-between gap-4 relative z-30">
         <div class="relative w-full lg:w-96">
           <input type="text" id="searchInput" placeholder="Search role, company, or skill..."
                  class="w-full themed-input rounded-xl px-4 py-2.5 text-xs transition-all">
@@ -190,8 +191,32 @@
             <button class="loc-chip px-3.5 py-1.5 rounded-full text-xs font-semibold" data-loc="Remote">Remote</button>
           </div>
 
-          <select id="companyFilter" class="themed-input text-xs font-semibold rounded-xl px-3 py-2 cursor-pointer">
-            <option value="">All Companies</option>
+          <div id="companyFilterWrap" class="relative">
+            <button id="companyFilterBtn" type="button" class="themed-input text-xs font-semibold rounded-xl px-3 py-2 cursor-pointer flex items-center gap-2 whitespace-nowrap">
+              <span id="companyFilterLabel">All Companies (0)</span>
+              <span class="text-[10px] text-t-muted">▾</span>
+            </button>
+            <div id="companyFilterMenu" class="hidden absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-64 themed-card rounded-xl shadow-2xl border border-slate-500/25 p-2 z-50 space-y-1.5 text-xs">
+              <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-500/15">
+                <input type="text" id="companyFilterSearch" placeholder="Filter companies..." class="w-full themed-input rounded-lg px-2.5 py-1 text-[11px]">
+                <button id="btnClearCompanies" type="button" class="text-[11px] font-bold text-indigo-500 hover:underline whitespace-nowrap px-1">Clear</button>
+              </div>
+              <div id="companyFilterList" class="space-y-0.5 max-h-56 overflow-y-auto"></div>
+            </div>
+          </div>
+
+          <select id="ageFilter" class="themed-input text-xs font-semibold rounded-xl px-2.5 py-2 cursor-pointer" title="Filter by Date Posted">
+            <option value="0">Any Date</option>
+            <option value="1">Last 24h</option>
+            <option value="3">Last 3 Days</option>
+            <option value="7">Last 7 Days</option>
+            <option value="14">Last 14 Days</option>
+            <option value="30">Last 30 Days</option>
+          </select>
+
+          <select id="sortFilter" class="themed-input text-xs font-semibold rounded-xl px-2.5 py-2 cursor-pointer" title="Sort order">
+            <option value="newest">Newest First</option>
+            <option value="match">Best Match</option>
           </select>
 
           <div class="flex items-center gap-2 themed-card px-3 py-1.5 rounded-xl">
@@ -204,10 +229,13 @@
 
       <div id="jobsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
 
-      <div id="jobsEmptyState" class="hidden text-center py-16 glass-panel rounded-2xl border-dashed border-2">
-        <span class="text-4xl">🔍</span>
-        <h3 class="text-base font-bold text-t-primary mt-3">No matching job listings found yet</h3>
-        <p class="text-xs text-t-muted max-w-md mx-auto mt-1">Click "⚡ Scan Live Jobs" to fetch fresh openings matching your profile, or try lowering the minimum match slider.</p>
+      <div id="jobsEmptyState" class="hidden text-center py-14 px-6 glass-panel rounded-2xl border-dashed border-2 space-y-4">
+        <span class="text-4xl block">🔍</span>
+        <div class="space-y-1.5">
+          <h3 id="jobsEmptyTitle" class="text-base font-extrabold text-t-primary">No matching job listings found yet</h3>
+          <p id="jobsEmptyMsg" class="text-xs text-t-muted max-w-lg mx-auto leading-relaxed">Click "⚡ Scan Live Jobs" to fetch fresh openings matching your profile, or try lowering the minimum match slider.</p>
+        </div>
+        <div id="jobsEmptyActions" class="flex flex-wrap items-center justify-center gap-2 pt-1"></div>
       </div>
     </section>
 
@@ -528,6 +556,29 @@
           </div>
         </div>
 
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-t-secondary font-semibold mb-1">Work Authorization / Citizenship Country</label>
+            <select id="obWorkAuth" class="w-full themed-input rounded-xl px-3 py-2 cursor-pointer">
+              <option value="">Auto-detect from Locations / Profile (Recommended)</option>
+              <option value="India">India</option>
+              <option value="United States">United States</option>
+              <option value="Canada">Canada</option>
+              <option value="United Kingdom">United Kingdom</option>
+              <option value="European Union">European Union (EU)</option>
+              <option value="Australia">Australia</option>
+              <option value="Singapore">Singapore</option>
+              <option value="Global">Global / Any Country (No restriction)</option>
+            </select>
+          </div>
+          <div class="flex items-end pb-1">
+            <label class="flex items-start gap-2 cursor-pointer text-t-secondary font-medium">
+              <input type="checkbox" id="obExcludeRestricted" checked class="mt-0.5 accent-indigo-600 rounded cursor-pointer">
+              <span>Only fetch roles I'm eligible for (exclude foreign citizenship / no-sponsorship / region-locked openings)</span>
+            </label>
+          </div>
+        </div>
+
         <div class="flex items-center justify-between pt-2">
           <button id="btnStep3Back" type="button" class="px-4 py-2 themed-input font-semibold rounded-xl">← Back</button>
           <button id="btnFinishOnboarding" type="button" class="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl shadow-md">
@@ -837,6 +888,24 @@
             <input type="number" id="setMaxExp" min="0" max="50" step="0.5" class="w-full themed-input rounded-xl px-3 py-2">
           </div>
         </div>
+        <div>
+          <label class="block text-t-secondary font-semibold mb-1">Work Authorization / Citizenship Country:</label>
+          <select id="setWorkAuth" class="w-full themed-input rounded-xl px-3 py-2 cursor-pointer">
+            <option value="">Auto-detect from Locations / Profile (Recommended)</option>
+            <option value="India">India</option>
+            <option value="United States">United States</option>
+            <option value="Canada">Canada</option>
+            <option value="United Kingdom">United Kingdom</option>
+            <option value="European Union">European Union (EU)</option>
+            <option value="Australia">Australia</option>
+            <option value="Singapore">Singapore</option>
+            <option value="Global">Global / Any Country (No restriction)</option>
+          </select>
+        </div>
+        <label class="flex items-start gap-2 cursor-pointer text-t-secondary font-medium">
+          <input type="checkbox" id="setExcludeRestricted" checked class="mt-0.5 accent-indigo-600 rounded cursor-pointer">
+          <span>Only fetch eligible roles (exclude foreign citizenship, clearance, or no-sponsorship postings)</span>
+        </label>
       </div>
 
       <div class="flex justify-end gap-2 pt-2">

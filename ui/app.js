@@ -7,15 +7,18 @@ document.addEventListener("DOMContentLoaded", () => {
     settings: {},
     profile: {},
     onboardingComplete: true,
-    companies: new Set(),
+    companies: [],
+    totalDiscovered: 0,
     activeTab: "newJobs",
     trackerView: "kanban",
     visibleJobsLimit: 24,
     filters: {
       search: "",
       location: "",
-      company: "",
-      minScore: 60
+      companies: [],
+      minScore: 60,
+      maxAgeDays: 0,
+      sort: "newest"
     },
     extractedExperience: [],
     rawResumeText: "",
@@ -76,11 +79,22 @@ document.addEventListener("DOMContentLoaded", () => {
   const tableContainer = document.getElementById("tableContainer");
 
   const searchInput = document.getElementById("searchInput");
-  const companyFilter = document.getElementById("companyFilter");
+  const companyFilterWrap = document.getElementById("companyFilterWrap");
+  const companyFilterBtn = document.getElementById("companyFilterBtn");
+  const companyFilterLabel = document.getElementById("companyFilterLabel");
+  const companyFilterMenu = document.getElementById("companyFilterMenu");
+  const companyFilterSearch = document.getElementById("companyFilterSearch");
+  const btnClearCompanies = document.getElementById("btnClearCompanies");
+  const companyFilterList = document.getElementById("companyFilterList");
+  const ageFilter = document.getElementById("ageFilter");
+  const sortFilter = document.getElementById("sortFilter");
   const scoreFilter = document.getElementById("scoreFilter");
   const scoreFilterVal = document.getElementById("scoreFilterVal");
   const jobsGrid = document.getElementById("jobsGrid");
   const jobsEmptyState = document.getElementById("jobsEmptyState");
+  const jobsEmptyTitle = document.getElementById("jobsEmptyTitle");
+  const jobsEmptyMsg = document.getElementById("jobsEmptyMsg");
+  const jobsEmptyActions = document.getElementById("jobsEmptyActions");
 
   // Drawer Elements
   const assetModal = document.getElementById("assetModal");
@@ -520,7 +534,9 @@ document.addEventListener("DOMContentLoaded", () => {
         min_experience_years: parseNumOr(document.getElementById("obMinExp").value, 0),
         max_experience_years: parseNumOr(document.getElementById("obMaxExp").value, 8),
         match_score_threshold: parseIntOr(document.getElementById("obThreshold").value, 60),
-        target_companies: splitCsv(document.getElementById("obTargetCompanies").value)
+        target_companies: splitCsv(document.getElementById("obTargetCompanies").value),
+        work_authorization_country: document.getElementById("obWorkAuth")?.value || "",
+        exclude_restricted_citizenship: document.getElementById("obExcludeRestricted") ? document.getElementById("obExcludeRestricted").checked : true
       }
     };
 
@@ -762,13 +778,27 @@ document.addEventListener("DOMContentLoaded", () => {
   async function fetchJobs(resetPagination = true) {
     if (resetPagination) state.visibleJobsLimit = 24;
     try {
-      const { search, location, company, minScore } = state.filters;
-      const params = new URLSearchParams({ min_score: minScore, search, location, company });
+      const { search, location, companies, minScore, maxAgeDays, sort } = state.filters;
+      const params = new URLSearchParams({
+        min_score: minScore,
+        search,
+        location,
+        company: (companies || []).join(","),
+        max_age_days: maxAgeDays || 0,
+        sort: sort || "newest"
+      });
       const res = await fetch(`/api/jobs?${params}`);
       const data = await res.json();
       if (data.success) {
         state.jobs = data.jobs;
-        state.companies = new Set(data.jobs.map(j => j.company).filter(Boolean));
+        state.totalDiscovered = data.total_discovered ?? data.jobs.length;
+        state.companies = Array.isArray(data.available_companies)
+          ? data.available_companies
+          : Array.from(new Set(data.jobs.map(j => j.company).filter(Boolean))).sort();
+        if (state.companies.length > 0 && state.filters.companies.length > 0) {
+          const availSet = new Set(state.companies);
+          state.filters.companies = state.filters.companies.filter(c => availSet.has(c));
+        }
         updateCompanyDropdown();
         renderJobs();
         updateStatsUI();
@@ -819,13 +849,68 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function updateCompanyDropdown() {
-    const current = companyFilter.value;
-    const sorted = Array.from(state.companies).sort();
-    let html = `<option value="">All Companies (${sorted.length})</option>`;
-    sorted.forEach(c => {
-      html += `<option value="${escapeHtml(c)}" ${c === current ? "selected" : ""}>${escapeHtml(c)}</option>`;
-    });
-    companyFilter.innerHTML = html;
+    const allCompanies = Array.isArray(state.companies) ? [...state.companies].sort() : [];
+    const selectedSet = new Set(state.filters.companies || []);
+    const filterTerm = (companyFilterSearch?.value || "").trim().toLowerCase();
+
+    if (companyFilterLabel) {
+      if (selectedSet.size === 0) {
+        companyFilterLabel.innerText = `All Companies (${allCompanies.length})`;
+      } else if (selectedSet.size === 1) {
+        companyFilterLabel.innerText = Array.from(selectedSet)[0];
+      } else {
+        companyFilterLabel.innerText = `${selectedSet.size} Companies Selected`;
+      }
+    }
+
+    if (!companyFilterList) return;
+    const filtered = filterTerm
+      ? allCompanies.filter(c => c.toLowerCase().includes(filterTerm))
+      : allCompanies;
+
+    if (filtered.length === 0) {
+      companyFilterList.innerHTML = `<div class="px-2 py-2 text-[11px] text-t-muted text-center">No matching companies</div>`;
+      return;
+    }
+
+    companyFilterList.innerHTML = filtered.map(c => {
+      const checked = selectedSet.has(c) ? "checked" : "";
+      const cEsc = escapeHtml(c);
+      return `
+        <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-indigo-500/10 cursor-pointer select-none">
+          <input type="checkbox" value="${cEsc}" ${checked} class="company-cb accent-indigo-600 rounded cursor-pointer">
+          <span class="truncate text-t-primary font-medium">${cEsc}</span>
+        </label>
+      `;
+    }).join("");
+  }
+
+  function formatPostedBadge(job) {
+    const raw = String(job.posted_at || job.posted_date || "").trim();
+    if (!raw || raw.toLowerCase() === "recent") {
+      return { label: "Date Posted: Recent", cls: "bg-slate-500/10 border-slate-500/20 text-t-muted" };
+    }
+    const isoMatch = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (!isoMatch) {
+      return { label: `Posted: ${raw}`, cls: "bg-slate-500/10 border-slate-500/20 text-t-muted" };
+    }
+    const [y, m, d] = isoMatch[1].split("-").map(Number);
+    const postedDt = new Date(y, m - 1, d);
+    const now = new Date();
+    const todayDt = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.round((todayDt - postedDt) / 86400000);
+    const shortDate = postedDt.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+    if (diffDays <= 0) {
+      return { label: `Posted: Today (${shortDate})`, cls: "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 font-bold" };
+    }
+    if (diffDays === 1) {
+      return { label: `Posted: Yesterday (${shortDate})`, cls: "bg-emerald-500/10 border-emerald-500/25 text-emerald-600 font-semibold" };
+    }
+    if (diffDays <= 7) {
+      return { label: `Posted: ${diffDays}d ago (${shortDate})`, cls: "bg-indigo-500/10 border-indigo-500/25 text-indigo-500 font-semibold" };
+    }
+    return { label: `Posted: ${shortDate} (${diffDays}d ago)`, cls: "bg-slate-500/10 border-slate-500/20 text-t-muted" };
   }
 
   function getCompanyAvatarClass(comp) {
@@ -872,10 +957,75 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
   }
 
+  function renderEmptyState() {
+    jobsGrid.innerHTML = "";
+    jobsEmptyState.classList.remove("hidden");
+    const total = state.totalDiscovered || 0;
+    const { search, location, companies, minScore, maxAgeDays } = state.filters;
+
+    if (total === 0) {
+      jobsEmptyTitle.innerText = "No job listings in your local vault yet";
+      jobsEmptyMsg.innerText = "Click '⚡ Scan Live Jobs' to fetch fresh openings matching your profile, or review your Target Roles, Locations, and Work Authorization in ⚙️ Preferences.";
+      jobsEmptyActions.innerHTML = `
+        <button id="btnEmptyScan" type="button" class="px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-xs rounded-xl shadow-md">⚡ Scan Live Jobs</button>
+        <button id="btnEmptyPrefs" type="button" class="px-4 py-2 themed-card hover:border-indigo-400 font-bold text-xs rounded-xl">⚙️ Edit Preferences</button>
+      `;
+    } else {
+      const reasons = [];
+      if (minScore > 0) reasons.push(`Min Match ≥ ${minScore}%`);
+      if (companies && companies.length > 0) reasons.push(`Companies: ${companies.join(", ")}`);
+      if (location) reasons.push(`Location: "${location}"`);
+      if (maxAgeDays > 0) reasons.push(`Posted within ${maxAgeDays} day(s)`);
+      if (search) reasons.push(`Search: "${search}"`);
+
+      jobsEmptyTitle.innerText = `No jobs match your current filters (${total} available in vault)`;
+      jobsEmptyMsg.innerText = reasons.length
+        ? `Active filters hiding results: ${reasons.join(" • ")}. Try tweaking or resetting these filters, or adjusting your Target Roles / Locations / Work Authorization in ⚙️ Preferences.`
+        : `Try tweaking your Target Roles, Locations, or Work Authorization in ⚙️ Preferences and rescanning.`;
+
+      let actionsHtml = `<button id="btnEmptyReset" type="button" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shadow-sm">✨ Reset All Filters</button>`;
+      if (minScore > 40) {
+        actionsHtml += `<button id="btnEmptyLowerScore" type="button" class="px-4 py-2 themed-card hover:border-emerald-400 text-emerald-600 font-bold text-xs rounded-xl">📉 Lower Min Match to 40%</button>`;
+      }
+      actionsHtml += `<button id="btnEmptyPrefs" type="button" class="px-4 py-2 themed-card hover:border-indigo-400 font-bold text-xs rounded-xl">⚙️ Tweak Preferences</button>`;
+      jobsEmptyActions.innerHTML = actionsHtml;
+    }
+
+    const scanBtn = jobsEmptyActions.querySelector("#btnEmptyScan");
+    if (scanBtn) scanBtn.addEventListener("click", () => runLiveScan(false));
+    const prefsBtn = jobsEmptyActions.querySelector("#btnEmptyPrefs");
+    if (prefsBtn) prefsBtn.addEventListener("click", () => btnOpenSettings.click());
+    const resetBtn = jobsEmptyActions.querySelector("#btnEmptyReset");
+    if (resetBtn) {
+      resetBtn.addEventListener("click", () => {
+        state.filters = { search: "", location: "", companies: [], minScore: 0, maxAgeDays: 0, sort: "newest" };
+        searchInput.value = "";
+        if (companyFilterSearch) companyFilterSearch.value = "";
+        if (ageFilter) ageFilter.value = "0";
+        if (sortFilter) sortFilter.value = "newest";
+        scoreFilter.value = 0;
+        scoreFilterVal.innerText = "0%";
+        document.querySelectorAll(".loc-chip").forEach(c => c.classList.remove("active"));
+        const allChip = document.querySelector('.loc-chip[data-loc=""]');
+        if (allChip) allChip.classList.add("active");
+        updateCompanyDropdown();
+        fetchJobs(true);
+      });
+    }
+    const lowerBtn = jobsEmptyActions.querySelector("#btnEmptyLowerScore");
+    if (lowerBtn) {
+      lowerBtn.addEventListener("click", () => {
+        state.filters.minScore = 40;
+        scoreFilter.value = 40;
+        scoreFilterVal.innerText = "40%";
+        fetchJobs(true);
+      });
+    }
+  }
+
   function renderJobs() {
     if (state.jobs.length === 0) {
-      jobsGrid.innerHTML = "";
-      jobsEmptyState.classList.remove("hidden");
+      renderEmptyState();
       return;
     }
     jobsEmptyState.classList.add("hidden");
@@ -893,6 +1043,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const descSearch = `${job.title || ""} ${job.description || ""}`.toLowerCase();
       const skillsFound = userSkills.filter(s => s && descSearch.includes(s.toLowerCase())).slice(0, 5);
       const isRemote = (job.location || "").toLowerCase().includes("remote");
+      const postedBadge = formatPostedBadge(job);
       const jidEsc = escapeHtml(job.job_id);
 
       return `
@@ -921,6 +1072,9 @@ document.addEventListener("DOMContentLoaded", () => {
               </span>
               <span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[11px] text-emerald-600 font-bold">
                 💰 ${escapeHtml(job.salary || "Not Disclosed")}
+              </span>
+              <span class="px-2.5 py-1 rounded-lg border text-[11px] ${postedBadge.cls}">
+                📅 ${escapeHtml(postedBadge.label)}
               </span>
             </div>
 
@@ -1148,9 +1302,12 @@ document.addEventListener("DOMContentLoaded", () => {
     } else if (preset === "remote") {
       return applyLocationQuickPreset("Remote");
     } else {
-      state.filters = { search: "", location: "", company: "", minScore: thresh };
+      state.filters = { search: "", location: "", companies: [], minScore: thresh, maxAgeDays: 0, sort: "newest" };
       searchInput.value = "";
-      companyFilter.value = "";
+      if (companyFilterSearch) companyFilterSearch.value = "";
+      if (ageFilter) ageFilter.value = "0";
+      if (sortFilter) sortFilter.value = "newest";
+      updateCompanyDropdown();
       scoreFilter.value = thresh;
       scoreFilterVal.innerText = `${thresh}%`;
       const allChip = document.querySelector('.loc-chip[data-loc=""]');
@@ -1249,10 +1406,58 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 200);
   });
 
-  companyFilter.addEventListener("change", (e) => {
-    state.filters.company = e.target.value;
-    fetchJobs(true);
-  });
+  if (companyFilterBtn && companyFilterMenu) {
+    companyFilterBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      companyFilterMenu.classList.toggle("hidden");
+    });
+    document.addEventListener("click", (e) => {
+      if (companyFilterWrap && !companyFilterWrap.contains(e.target)) {
+        companyFilterMenu.classList.add("hidden");
+      }
+    });
+  }
+
+  if (companyFilterSearch) {
+    companyFilterSearch.addEventListener("input", () => updateCompanyDropdown());
+  }
+
+  if (companyFilterList) {
+    companyFilterList.addEventListener("change", (e) => {
+      const cb = e.target.closest(".company-cb");
+      if (!cb) return;
+      const val = cb.value;
+      const selected = new Set(state.filters.companies || []);
+      if (cb.checked) selected.add(val);
+      else selected.delete(val);
+      state.filters.companies = Array.from(selected);
+      updateCompanyDropdown();
+      fetchJobs(true);
+    });
+  }
+
+  if (btnClearCompanies) {
+    btnClearCompanies.addEventListener("click", () => {
+      state.filters.companies = [];
+      if (companyFilterSearch) companyFilterSearch.value = "";
+      updateCompanyDropdown();
+      fetchJobs(true);
+    });
+  }
+
+  if (ageFilter) {
+    ageFilter.addEventListener("change", (e) => {
+      state.filters.maxAgeDays = parseInt(e.target.value, 10) || 0;
+      fetchJobs(true);
+    });
+  }
+
+  if (sortFilter) {
+    sortFilter.addEventListener("change", (e) => {
+      state.filters.sort = e.target.value || "newest";
+      fetchJobs(true);
+    });
+  }
 
   scoreFilter.addEventListener("input", (e) => {
     const val = e.target.value;
@@ -1524,6 +1729,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const maxExpEl = document.getElementById("setMaxExp");
       if (minExpEl) minExpEl.value = s.min_experience_years ?? 0;
       if (maxExpEl) maxExpEl.value = s.max_experience_years ?? 10;
+      const workAuthEl = document.getElementById("setWorkAuth");
+      if (workAuthEl) workAuthEl.value = s.work_authorization_country || "";
+      const exclEl = document.getElementById("setExcludeRestricted");
+      if (exclEl) exclEl.checked = s.exclude_restricted_citizenship !== false;
     }
     modalSettings.classList.remove("hidden");
   });
@@ -1539,6 +1748,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const minExpEl = document.getElementById("setMinExp");
     const maxExpEl = document.getElementById("setMaxExp");
+    const workAuthEl = document.getElementById("setWorkAuth");
+    const exclEl = document.getElementById("setExcludeRestricted");
     const payload = {
       target_roles: roles,
       locations: splitCsv(document.getElementById("setLocations").value),
@@ -1547,7 +1758,9 @@ document.addEventListener("DOMContentLoaded", () => {
       expected_salary: document.getElementById("setSalary").value,
       match_score_threshold: parseIntOr(document.getElementById("setThreshold").value, 60),
       min_experience_years: minExpEl ? parseNumOr(minExpEl.value, 0) : undefined,
-      max_experience_years: maxExpEl ? parseNumOr(maxExpEl.value, 10) : undefined
+      max_experience_years: maxExpEl ? parseNumOr(maxExpEl.value, 10) : undefined,
+      work_authorization_country: workAuthEl ? workAuthEl.value : "",
+      exclude_restricted_citizenship: exclEl ? exclEl.checked : true
     };
     try {
       const res = await fetch("/api/settings", {
@@ -1631,6 +1844,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
       title.textContent = `Update Available: v${info.latest_version}`;
       sub.textContent = `(You are on v${info.current_version} — your local data stays untouched)`;
+      const notesEl = document.getElementById("updateBannerNotes");
+      const cleanNotes = String(info.release_notes || "")
+        .replace(/[#*_`>]+/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (notesEl && cleanNotes) {
+        notesEl.textContent = `What's new: ${cleanNotes}`;
+        notesEl.classList.remove("hidden");
+      }
       linkNotes.href = info.release_url;
       const isMac = (info.platform || "").toLowerCase() === "darwin" || navigator.platform.toLowerCase().includes("mac");
       linkDl.href = isMac ? info.dmg_url : info.zip_url;

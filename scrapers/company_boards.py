@@ -9,6 +9,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import List, Optional
 from .base import JobListing
+from .date_utils import parse_posted_date
 
 
 def _infer_amazon_country(locations: Optional[List[str]]) -> str:
@@ -37,7 +38,7 @@ class TargetCompanyScraper:
         }
 
     def _fetch_single_query(self, query_str: str, country_code: str = "") -> List[JobListing]:
-        params = {"base_query": query_str, "result_limit": 15}
+        params = {"base_query": query_str, "result_limit": 15, "sort": "recent"}
         if country_code:
             params["country"] = country_code
         url = f"https://www.amazon.jobs/en/search.json?{urllib.parse.urlencode(params)}"
@@ -55,8 +56,11 @@ class TargetCompanyScraper:
                     apply_url = f"https://www.amazon.jobs/en/jobs/{jid}"
                     basic_qual = j.get("basic_qualifications", "") or ""
                     pref_qual = j.get("preferred_qualifications", "") or ""
-                    desc = (j.get("description", "") or f"{title}. {basic_qual} {pref_qual}").strip()[:1500]
+                    raw_desc = (j.get("description", "") or "").strip()
+                    qual_blob = f"{basic_qual} {pref_qual}".strip()
+                    desc = f"{raw_desc} {qual_blob}".strip()[:5000] if (raw_desc or qual_blob) else title
 
+                    p_date, p_at = parse_posted_date(j.get("posted_date", "Today") or "Today")
                     query_results.append(JobListing(
                         id=f"AMZN-{jid}",
                         title=title,
@@ -64,7 +68,8 @@ class TargetCompanyScraper:
                         location=loc,
                         url=apply_url,
                         source="Amazon Official Jobs Portal",
-                        posted_date=j.get("posted_date", "Today") or "Today",
+                        posted_date=p_date,
+                        posted_at=p_at,
                         salary_range="Not Disclosed",
                         description=desc or title,
                     ))

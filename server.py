@@ -51,7 +51,7 @@ TEMPLATES_DIR = os.path.join(BASE_DIR, "resume", "templates")
 UI_DIR = os.path.join(BASE_DIR, "ui")
 PID_FILE = os.path.join(RUNTIME_BASE, "data", "server.pid")
 
-APP_VERSION = "2.0.1"
+APP_VERSION = "2.1.0"
 GITHUB_REPO = "dhruvi32/Career-Agent-Studio"
 MAX_RESUME_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
@@ -262,6 +262,10 @@ def _normalize_criteria_payload(payload: Dict[str, Any], existing_raw: Dict[str,
         target["salary_currency"] = str(payload["salary_currency"] or "USD").strip()
     if "job_type" in payload:
         target["job_type"] = str(payload["job_type"] or "Remote or Hybrid").strip()
+    if "work_authorization_country" in payload:
+        target["work_authorization_country"] = str(payload["work_authorization_country"] or "").strip()
+    if "exclude_restricted_citizenship" in payload:
+        target["exclude_restricted_citizenship"] = bool(payload["exclude_restricted_citizenship"])
     if "min_experience_years" in payload and payload["min_experience_years"] is not None and str(payload["min_experience_years"]).strip() != "":
         try:
             target["min_experience_years"] = max(0.0, float(payload["min_experience_years"]))
@@ -285,6 +289,8 @@ def _normalize_criteria_payload(payload: Dict[str, Any], existing_raw: Dict[str,
     target.setdefault("expected_salary", "Competitive")
     target.setdefault("salary_currency", "USD")
     target.setdefault("job_type", "Remote or Hybrid")
+    target.setdefault("work_authorization_country", "")
+    target.setdefault("exclude_restricted_citizenship", True)
     target.setdefault("min_experience_years", 0)
     target.setdefault("max_experience_years", 10)
     target.setdefault("match_score_threshold", 60)
@@ -345,8 +351,10 @@ def run_live_scan_sync(clear_existing: bool = False) -> Dict[str, Any]:
 
             if clear_existing:
                 db.clear_discovered_jobs()
+            else:
+                db.purge_ineligible_and_synthetic_jobs(criteria, profile)
 
-            aggregator = JobAggregator(criteria)
+            aggregator = JobAggregator(criteria, profile=profile)
             raw_jobs = aggregator.aggregate()
 
             scorer = JobScorer(criteria, profile)
@@ -497,12 +505,30 @@ class CareerAPIRequestHandler(BaseHTTPRequestHandler):
                 min_score = int(query.get("min_score", [0])[0])
             except ValueError:
                 min_score = 0
+            try:
+                max_age_days = int(query.get("max_age_days", [0])[0])
+            except ValueError:
+                max_age_days = 0
             search = query.get("search", [""])[0]
-            company = query.get("company", [""])[0]
+            companies = [c.strip() for raw in query.get("company", []) for c in raw.split(",") if c.strip()]
             location = query.get("location", [""])[0]
+            sort_mode = query.get("sort", ["newest"])[0]
             db = _get_db()
-            jobs = db.get_jobs(min_score=min_score, search=search, company=company, location=location)
-            return self._send_json({"success": True, "count": len(jobs), "jobs": jobs})
+            jobs = db.get_jobs(
+                min_score=min_score,
+                search=search,
+                company=companies,
+                location=location,
+                max_age_days=max_age_days,
+                sort=sort_mode,
+            )
+            return self._send_json({
+                "success": True,
+                "count": len(jobs),
+                "total_discovered": db.get_total_discovered_count(),
+                "available_companies": db.get_available_companies(),
+                "jobs": jobs,
+            })
 
         elif path == "/api/applications":
             status = query.get("status", [""])[0]
@@ -544,6 +570,8 @@ class CareerAPIRequestHandler(BaseHTTPRequestHandler):
                     "expected_salary": criteria.get("expected_salary", ""),
                     "salary_currency": criteria.get("salary_currency", "USD"),
                     "job_type": criteria.get("job_type", "Remote or Hybrid"),
+                    "work_authorization_country": criteria.get("work_authorization_country", ""),
+                    "exclude_restricted_citizenship": criteria.get("exclude_restricted_citizenship", True),
                     "min_experience_years": criteria.get("min_experience_years", 0),
                     "max_experience_years": criteria.get("max_experience_years", 10),
                     "match_score_threshold": criteria.get("match_score_threshold", 60),

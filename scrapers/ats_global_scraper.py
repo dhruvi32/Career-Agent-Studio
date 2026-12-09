@@ -14,6 +14,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Dict, List, Pattern
 from .base import JobListing
+from .date_utils import parse_posted_date
 
 _ROLE_STOP_WORDS = {
     "senior", "sr", "junior", "jr", "lead", "principal", "staff", "associate",
@@ -100,7 +101,8 @@ class GlobalATSScraper:
                         continue
                     location_str = (job.get("location") or {}).get("name", "Remote / Global")
                     raw_content = job.get("content", "")
-                    desc = _strip_html(raw_content)[:1500] if raw_content else f"{title} at {board.title()}."
+                    desc = _strip_html(raw_content)[:5000] if raw_content else f"{title} at {board.title()}."
+                    p_date, p_at = parse_posted_date(job.get("updated_at") or job.get("first_published"))
                     board_results.append(JobListing(
                         id=f"GH-{board.upper()[:4]}-{raw_id}",
                         title=title,
@@ -108,7 +110,8 @@ class GlobalATSScraper:
                         location=location_str,
                         url=apply_url,
                         source="Greenhouse Official ATS",
-                        posted_date="Today",
+                        posted_date=p_date,
+                        posted_at=p_at,
                         salary_range="Not Disclosed",
                         description=desc or title,
                     ))
@@ -157,7 +160,8 @@ class GlobalATSScraper:
                         seen_urls.add(apply_url)
                         categories = post.get("categories", {})
                         location_str = categories.get("location", "Remote / Global")
-                        desc = (post.get("descriptionPlain", "") or _strip_html(post.get("description", "")) or title)[:1500]
+                        desc = (post.get("descriptionPlain", "") or _strip_html(post.get("description", "")) or title)[:5000]
+                        p_date, p_at = parse_posted_date(post.get("createdAt"))
                         results.append(JobListing(
                             id=f"LEV-{comp.upper()[:4]}-{post_id[:8]}",
                             title=title,
@@ -165,7 +169,8 @@ class GlobalATSScraper:
                             location=location_str,
                             url=apply_url,
                             source="Lever Official ATS",
-                            posted_date="Today",
+                            posted_date=p_date,
+                            posted_at=p_at,
                             salary_range="Not Disclosed",
                             description=desc,
                         ))
@@ -187,8 +192,13 @@ class GlobalATSScraper:
                     slug = item.get("slug", "")
                     job_url = item.get("url", "")
                     company = item.get("company_name", "Hiring Company")
-                    location = "Remote" if item.get("remote") else item.get("location", "Remote")
-                    desc = _strip_html(item.get("description", ""))[:1500] or f"{title} at {company}"
+                    raw_loc = (item.get("location") or "").strip()
+                    if item.get("remote"):
+                        location = f"Remote ({raw_loc})" if raw_loc and "remote" not in raw_loc.lower() else (raw_loc or "Remote")
+                    else:
+                        location = raw_loc or "Remote"
+                    desc = _strip_html(item.get("description", ""))[:5000] or f"{title} at {company}"
+                    p_date, p_at = parse_posted_date(item.get("created_at"))
                     results.append(JobListing(
                         id=f"ABN-{slug[:16].upper()}",
                         title=title,
@@ -196,7 +206,8 @@ class GlobalATSScraper:
                         location=location,
                         url=job_url,
                         source="Arbeitnow Verified Board",
-                        posted_date="Today",
+                        posted_date=p_date,
+                        posted_at=p_at,
                         salary_range="Not Disclosed",
                         description=desc,
                     ))
@@ -226,7 +237,8 @@ class GlobalATSScraper:
                         continue
                     loc = item.get("candidate_required_location", "Remote") or "Remote"
                     salary = item.get("salary", "") or "Not Disclosed"
-                    desc = _strip_html(item.get("description", ""))[:1500] or title
+                    desc = _strip_html(item.get("description", ""))[:5000] or title
+                    p_date, p_at = parse_posted_date(item.get("publication_date"))
                     results.append(JobListing(
                         id=f"REM-{jid}",
                         title=title,
@@ -234,7 +246,8 @@ class GlobalATSScraper:
                         location=f"Remote ({loc})" if "remote" not in loc.lower() else loc,
                         url=job_url,
                         source="Remotive Remote Board",
-                        posted_date="Today",
+                        posted_date=p_date,
+                        posted_at=p_at,
                         salary_range=salary,
                         description=desc,
                     ))

@@ -8,8 +8,9 @@ import json
 import os
 import sqlite3
 from contextlib import closing
-from datetime import datetime
-from typing import Dict, List, Optional
+from datetime import datetime, timedelta
+from typing import Dict, List, Optional, Union
+from scrapers.date_utils import parse_posted_date
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUNTIME_BASE = os.path.abspath(os.environ.get("CAREER_AGENT_HOME") or BASE_DIR)
@@ -50,15 +51,18 @@ class CareerDB:
                 target_track TEXT,
                 source TEXT,
                 posted_date TEXT,
+                posted_at TEXT DEFAULT '',
                 discovered_date TEXT,
                 is_dismissed INTEGER DEFAULT 0
             )
             """)
-            # Backfill description column if upgrading an older DB file
+            # Backfill columns if upgrading an older DB file
             cursor.execute("PRAGMA table_info(jobs)")
             cols = {row["name"] for row in cursor.fetchall()}
             if "description" not in cols:
                 cursor.execute("ALTER TABLE jobs ADD COLUMN description TEXT DEFAULT ''")
+            if "posted_at" not in cols:
+                cursor.execute("ALTER TABLE jobs ADD COLUMN posted_at TEXT DEFAULT ''")
 
             cursor.execute("""
             CREATE TABLE IF NOT EXISTS applications (
@@ -112,14 +116,23 @@ class CareerDB:
         """Inserts or updates a discovered job."""
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
         reasons_str = json.dumps(job_dict.get("match_reasons", []))
+        raw_posted_date = job_dict.get("posted_date", "Today")
+        posted_at = job_dict.get("posted_at", "")
+        if not posted_at:
+            norm_date, posted_at = parse_posted_date(raw_posted_date)
+            if posted_at and raw_posted_date in ("Today", "Today (Last 24h)", ""):
+                raw_posted_date = norm_date
+            elif posted_at:
+                raw_posted_date = norm_date
+
         with closing(self._get_connection()) as conn:
             cursor = conn.cursor()
             cursor.execute("""
             INSERT INTO jobs (
                 job_id, company, title, location, url, salary, description,
                 match_score, match_reasons, target_track, source,
-                posted_date, discovered_date, is_dismissed
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+                posted_date, posted_at, discovered_date, is_dismissed
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
             ON CONFLICT(job_id) DO UPDATE SET
                 title=excluded.title,
                 location=excluded.location,
@@ -129,7 +142,8 @@ class CareerDB:
                 match_score=excluded.match_score,
                 match_reasons=excluded.match_reasons,
                 target_track=excluded.target_track,
-                posted_date=excluded.posted_date
+                posted_date=excluded.posted_date,
+                posted_at=excluded.posted_at
             """, (
                 job_dict.get("id") or job_dict.get("job_id"),
                 job_dict.get("company", ""),
@@ -142,7 +156,8 @@ class CareerDB:
                 reasons_str,
                 job_dict.get("target_track", "general"),
                 job_dict.get("source", "Live Scraper"),
-                job_dict.get("posted_date", "Today"),
+                raw_posted_date,
+                posted_at,
                 now_str,
             ))
             conn.commit()
@@ -155,7 +170,64 @@ class CareerDB:
             cursor.execute("DELETE FROM jobs WHERE is_dismissed = 0")
             conn.commit()
 
-    def get_jobs(self, min_score: int = 0, search: str = "", company: str = "", location: str = "") -> List[Dict]:
+    def purge_ineligible_and_synthetic_jobs(self, criteria: Dict, profile: Optional[Dict] = None) -> int:
+        """Removes synthetic LinkedIn search cards and any discovered jobs no longer eligible."""
+        from scrapers.base import JobListing
+        from scrapers.eligibility import is_job_eligible
+
+        removed = 0
+        with closing(self._get_connection()) as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM jobs WHERE job_id LIKE 'LI-LIVE-%' OR url LIKE '%linkedin.com/jobs/search%'")
+            removed += cursor.rowcount
+
+            cursor.execute("SELECT job_id, company, title, location, url, source, posted_date, description FROM jobs WHERE is_dismissed = 0")
+            to_delete: List[str] = []
+            for row in cursor.fetchall():
+                job = JobListing(
+                    id=row["job_id"],
+                    title=row["title"],
+                    company=row["company"],
+                    location=row["location"] or "",
+                    url=row["url"],
+                    source=row["source"] or "",
+                    posted_date=row["posted_date"] or "",
+                    description=row["description"] or "",
+                )
+                eligible, _ = is_job_eligible(job, criteria, profile)
+                if not eligible:
+                    to_delete.append(row["job_id"])
+
+            if to_delete:
+                placeholders = ",".join("?" for _ in to_delete)
+                cursor.execute(f"DELETE FROM jobs WHERE job_id IN ({placeholders})", to_delete)
+                removed += cursor.rowcount
+            conn.commit()
+        return removed
+
+    def get_available_companies(self) -> List[str]:
+        """Returns sorted distinct companies for all non-dismissed jobs."""
+        with closing(self._get_connection()) as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT DISTINCT company FROM jobs WHERE is_dismissed = 0 AND company != '' ORDER BY company ASC")
+            return [row["company"] for row in cursor.fetchall()]
+
+    def get_total_discovered_count(self) -> int:
+        """Returns total count of non-dismissed discovered jobs."""
+        with closing(self._get_connection()) as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) as cnt FROM jobs WHERE is_dismissed = 0")
+            return int(cursor.fetchone()["cnt"])
+
+    def get_jobs(
+        self,
+        min_score: int = 0,
+        search: str = "",
+        company: Union[str, List[str]] = "",
+        location: str = "",
+        max_age_days: int = 0,
+        sort: str = "newest",
+    ) -> List[Dict]:
         """Retrieves discovered active jobs excluding dismissed ones."""
         with closing(self._get_connection()) as conn:
             cursor = conn.cursor()
@@ -167,8 +239,17 @@ class CareerDB:
                 term = f"%{search}%"
                 params.extend([term, term, term, term])
             if company:
-                query += " AND company = ?"
-                params.append(company)
+                if isinstance(company, (list, tuple, set)):
+                    companies = [str(c).strip() for c in company if str(c).strip()]
+                else:
+                    companies = [c.strip() for c in str(company).split(",") if c.strip()]
+                if len(companies) == 1:
+                    query += " AND company = ?"
+                    params.append(companies[0])
+                elif len(companies) > 1:
+                    placeholders = ",".join("?" for _ in companies)
+                    query += f" AND company IN ({placeholders})"
+                    params.extend(companies)
             if location:
                 loc_clean = location.strip()
                 city_part = loc_clean.split(",")[0].strip()
@@ -185,8 +266,15 @@ class CareerDB:
                 loc_clauses = " OR ".join("location LIKE ?" for _ in terms)
                 query += f" AND ({loc_clauses})"
                 params.extend(f"%{t}%" for t in terms)
+            if max_age_days and max_age_days > 0:
+                cutoff = (datetime.now() - timedelta(days=max_age_days)).strftime("%Y-%m-%dT00:00:00")
+                query += " AND (posted_at >= ? OR (posted_at = '' AND discovered_date >= ?))"
+                params.extend([cutoff, cutoff[:10]])
 
-            query += " ORDER BY match_score DESC, discovered_date DESC"
+            if sort == "match":
+                query += " ORDER BY match_score DESC, posted_at DESC, discovered_date DESC"
+            else:
+                query += " ORDER BY posted_at DESC, match_score DESC, discovered_date DESC"
             cursor.execute(query, params)
             rows = cursor.fetchall()
 

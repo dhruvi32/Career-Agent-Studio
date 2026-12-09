@@ -10,6 +10,8 @@
       "Worldwide Remote"
     ],
     "job_type": "Remote or Hybrid",
+    "work_authorization_country": "",
+    "exclude_restricted_citizenship": true,
     "min_experience_years": 1,
     "max_experience_years": 6,
     "expected_salary": "Competitive",

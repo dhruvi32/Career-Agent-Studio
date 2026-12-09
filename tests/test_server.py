@@ -159,6 +159,8 @@ class TestServerAndOnboarding(unittest.TestCase):
                 "expected_salary": "$140k - $170k",
                 "match_score_threshold": 60,
                 "target_companies": ["Stripe", "Datadog"],
+                "work_authorization_country": "India",
+                "exclude_restricted_citizenship": True,
             },
         })
         self.assertEqual(status, 200)
@@ -171,6 +173,8 @@ class TestServerAndOnboarding(unittest.TestCase):
         self.assertEqual(settings["settings"]["candidate_name"], "Jordan Rivera")
         self.assertEqual(settings["settings"]["salary_currency"], "USD")
         self.assertIn("Full Stack Engineer", settings["settings"]["target_roles"])
+        self.assertEqual(settings["settings"]["work_authorization_country"], "India")
+        self.assertTrue(settings["settings"]["exclude_restricted_citizenship"])
 
     def test_04_profile_edit_and_generate_assets(self):
         # Update profile via /api/profile
@@ -253,6 +257,54 @@ class TestServerAndOnboarding(unittest.TestCase):
         _, blr_jobs = self._req("/api/jobs?location=Bengaluru")
         self.assertTrue(any(j["job_id"] == "LOC-2" for j in blr_jobs["jobs"]))
 
+    def test_09_multi_company_sort_age_and_work_auth(self):
+        from datetime import datetime, timedelta
+        st_s, res_s = self._req("/api/settings", "POST", {
+            "target_roles": ["Software Engineer"],
+            "locations": ["Remote", "Pune"],
+            "work_authorization_country": "India",
+            "exclude_restricted_citizenship": True,
+            "match_score_threshold": 0,
+        })
+        self.assertEqual(st_s, 200)
+        self.assertTrue(res_s["success"])
+        _, got = self._req("/api/settings")
+        self.assertEqual(got["settings"]["work_authorization_country"], "India")
+        self.assertTrue(got["settings"]["exclude_restricted_citizenship"])
+
+        db = server._get_db()
+        db.clear_discovered_jobs()
+        now = datetime.now()
+        d_new = now.strftime("%Y-%m-%d")
+        d_old = (now - timedelta(days=20)).strftime("%Y-%m-%d")
+
+        db.upsert_job({
+            "id": "MC-1", "company": "Amazon", "title": "SDE I", "location": "Pune, India",
+            "url": "https://ex.com/mc1", "match_score": 70, "posted_date": d_new, "posted_at": f"{d_new}T10:00:00",
+        })
+        db.upsert_job({
+            "id": "MC-2", "company": "Stripe", "title": "SDE II", "location": "Remote",
+            "url": "https://ex.com/mc2", "match_score": 95, "posted_date": d_old, "posted_at": f"{d_old}T10:00:00",
+        })
+        db.upsert_job({
+            "id": "MC-3", "company": "Datadog", "title": "SRE", "location": "Remote",
+            "url": "https://ex.com/mc3", "match_score": 80, "posted_date": d_new, "posted_at": f"{d_new}T09:00:00",
+        })
+
+        # Multi-company filter + newest first + available_companies preserved
+        _, multi = self._req("/api/jobs?company=Amazon,Stripe")
+        self.assertEqual([j["job_id"] for j in multi["jobs"]], ["MC-1", "MC-2"])
+        self.assertEqual(multi["total_discovered"], 3)
+        self.assertEqual(multi["available_companies"], ["Amazon", "Datadog", "Stripe"])
+
+        # Max age 7 days
+        _, recent = self._req("/api/jobs?max_age_days=7")
+        self.assertEqual([j["job_id"] for j in recent["jobs"]], ["MC-1", "MC-3"])
+
+        # Sort by match
+        _, by_match = self._req("/api/jobs?sort=match")
+        self.assertEqual(by_match["jobs"][0]["job_id"], "MC-2")
+
     def test_06_settings_scan_apply_update_dismiss_and_csv(self):
         from unittest.mock import patch
         from scrapers.base import JobListing
@@ -333,11 +385,15 @@ class TestServerAndOnboarding(unittest.TestCase):
         with open(os.path.join(BASE_DIR, "ui", "app.js"), "r", encoding="utf-8") as fj:
             js_txt = fj.read()
 
-        html_ids = set(re.findall(r'\bid="([^"]+)"', html_txt))
+        from collections import Counter
+        html_id_list = re.findall(r'\bid="([^"]+)"', html_txt)
+        dup_ids = {k: v for k, v in Counter(html_id_list).items() if v > 1}
+        self.assertEqual(dup_ids, {}, f"Duplicate DOM IDs found in index.html: {dup_ids}")
+        html_ids = set(html_id_list)
         js_ids = set(re.findall(r'getElementById\("([^"]+)"\)', js_txt)) - {"btnLoadMore"}
         missing = sorted(js_ids - html_ids)
         self.assertEqual(missing, [], f"Mismatched JS element IDs not in index.html: {missing}")
-        for pill in ("stepPill1", "stepPill2", "stepPill3"):
+        for pill in ("stepPill1", "stepPill2", "stepPill3", "obWorkAuth", "obExcludeRestricted", "setWorkAuth", "setExcludeRestricted"):
             self.assertIn(pill, html_ids)
 
         answers = iter([
@@ -394,7 +450,7 @@ class TestCrossPlatformPackaging(unittest.TestCase):
 
     def test_version_semver_and_update_banner_elements(self):
         self.assertEqual(server._parse_semver("v2.1.0"), (2, 1, 0))
-        self.assertTrue(server._parse_semver("v2.1.0") > server._parse_semver(server.APP_VERSION))
+        self.assertTrue(server._parse_semver("v99.0.0") > server._parse_semver(server.APP_VERSION))
         info = server._get_version_info()
         self.assertEqual(info["current_version"], server.APP_VERSION)
         self.assertIn("dmg_url", info)

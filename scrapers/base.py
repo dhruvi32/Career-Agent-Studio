@@ -15,6 +15,7 @@ class JobListing:
     url: str
     source: str
     posted_date: str
+    posted_at: str = ""
     description: str = ""
     salary_range: str = "Not Disclosed"
     match_score: int = 0
